@@ -1,0 +1,71 @@
+{
+  "design": { "width": 1280, "height": 720 },
+  "meta": {
+    "name": "Marbles Classic",
+    "orientation": "landscape"
+  },
+  "physics": {
+    "gravity": { "x": 0, "y": 0.9 },
+    "ballRadius": 15,
+    "ballDensity": 0.005,
+    "ballFriction": 0.005,
+    "ballRestitution": 0.42,
+    "ballAirFriction": 0.005,
+    "maxBallSpeed": 30,
+    "wallRestitution": 0.3,
+    "pinRestitution": 0.55,
+    "positionIterations": 8,
+    "velocityIterations": 8
+  },
+  "border": { "thickness": 26 },
+  "chute": {
+    "width": 66,
+    "leftWallTopY": 600,
+    "diverter": { "x1": 1188, "y1": 600, "x2": 1110, "y2": 520, "thickness": 12 }
+  },
+  "pins": {
+    "mode": "grid",
+    "radius": 11,
+    "restitution": 0.55,
+    "grid": {
+      "originX": 150,
+      "originY": 214,
+      "rows": 7,
+      "cols": 15,
+      "spacingX": 66,
+      "spacingY": 54,
+      "stagger": true
+    }
+  },
+  "slots": {
+    "mode": "row",
+    "topY": 596,
+    "bottomY": 694,
+    "leftX": 40,
+    "rightX": 1148,
+    "dividerThickness": 8,
+    "cells": [
+      { "value": 50 },
+      { "value": 20 },
+      { "value": 10 },
+      { "effect": "extra-ball" },
+      { "value": 100, "jackpot": true },
+      { "value": 5 },
+      { "value": 10 },
+      { "value": 20 },
+      { "value": 50 }
+    ]
+  },
+  "game": {
+    "startBalls": 5
+  },
+  "launcher": {
+    "width": 56,
+    "height": 22,
+    "restY": 642,
+    "maxPull": 64,
+    "launchAngleDeg": 9,
+    "minLaunchSpeed": 14,
+    "maxLaunchSpeed": 28
+  }
+}
