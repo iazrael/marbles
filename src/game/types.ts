@@ -7,6 +7,8 @@ export interface Vec2 {
   y: number;
 }
 
+export type PinKind = 'nail' | 'accent' | 'stud' | 'center';
+
 export interface PinSpec {
   mode: 'grid' | 'explicit';
   radius: number;
@@ -21,6 +23,12 @@ export interface PinSpec {
     stagger: boolean;
   };
   items?: Array<{ x: number; y: number; r?: number }>;
+  /** Large round brass bumpers (保险杠) — visually distinct, extra bouncy. */
+  studRadius?: number;
+  studRestitution?: number;
+  studs?: Array<{ x: number; y: number; r?: number }>;
+  /** Center mechanism (役物) — the focal hub the ball bounces off. */
+  center?: { x: number; y: number; r: number };
 }
 
 export interface SlotCell {
@@ -98,6 +106,9 @@ export interface Pin {
   x: number;
   y: number;
   r: number;
+  kind: PinKind;
+  /** Hex color override (used by 'accent' nails). */
+  color?: string;
 }
 
 export interface SlotRegion {

@@ -93,33 +93,81 @@ export function compileBoard(cfg: BoardConfig): CompiledBoard {
   };
 }
 
+const ACCENT_COLORS: readonly string[] = ['#ff4d6d', '#4ddfff', '#b06bff'];
+
 function generatePins(cfg: BoardConfig, chuteLeftX: number): Pin[] {
   const spec = cfg.pins;
   const r = spec.radius;
   const out: Pin[] = [];
 
+  // --- Lattice of small brass nails ---
   if (spec.mode === 'explicit' && spec.items) {
-    for (let i = 0; i < spec.items.length; i++) {
-      const it = spec.items[i];
-      out.push({ id: `pin-${i}`, x: it.x, y: it.y, r: it.r ?? r });
+    spec.items.forEach((it, i) => {
+      out.push({ id: `pin-${i}`, x: it.x, y: it.y, r: it.r ?? r, kind: 'nail' });
+    });
+  } else {
+    const g = spec.grid;
+    if (g) {
+      for (let row = 0; row < g.rows; row++) {
+        const offsetX = g.stagger && row % 2 === 1 ? g.spacingX / 2 : 0;
+        for (let col = 0; col < g.cols; col++) {
+          const x = g.originX + offsetX + col * g.spacingX;
+          const y = g.originY + row * g.spacingY;
+          // Keep nails clear of the border, the chute, and the slot region.
+          if (x - r < cfg.border.thickness + 6) continue;
+          if (x + r > chuteLeftX - 10) continue;
+          if (y + r > cfg.slots.topY - 4) continue;
+          out.push({ id: `pin-${row}-${col}`, x, y, r, kind: 'nail' });
+        }
+      }
     }
-    return out;
   }
 
-  const g = spec.grid;
-  if (!g) return out;
-  for (let row = 0; row < g.rows; row++) {
-    const offsetX = g.stagger && row % 2 === 1 ? g.spacingX / 2 : 0;
-    for (let col = 0; col < g.cols; col++) {
-      const x = g.originX + offsetX + col * g.spacingX;
-      const y = g.originY + row * g.spacingY;
-      // Keep pins clear of the border and the chute.
-      if (x - r < cfg.border.thickness + 6) continue;
-      if (x + r > chuteLeftX - 10) continue;
-      out.push({ id: `pin-${row}-${col}`, x, y, r });
-    }
+  // --- Clear lattice nails that overlap the center hub or brass studs ---
+  const obstacles: Array<{ x: number; y: number; r: number }> = [];
+  if (spec.center) obstacles.push({ x: spec.center.x, y: spec.center.y, r: spec.center.r });
+  for (const s of spec.studs ?? []) {
+    obstacles.push({ x: s.x, y: s.y, r: s.r ?? spec.studRadius ?? r });
   }
-  return out;
+  const nails = out.filter((p) => {
+    for (const o of obstacles) {
+      if (Math.hypot(p.x - o.x, p.y - o.y) < o.r + p.r + 6) return false;
+    }
+    return true;
+  });
+
+  // --- Deterministically sprinkle a few colored accent nails among the brass ---
+  let accentIdx = 0;
+  nails.forEach((p, i) => {
+    if (i % 17 === 5) {
+      p.kind = 'accent';
+      p.color = ACCENT_COLORS[accentIdx % ACCENT_COLORS.length];
+      accentIdx += 1;
+    }
+  });
+
+  // --- Append the brass studs and the center hub ---
+  let id = nails.length;
+  for (const s of spec.studs ?? []) {
+    nails.push({
+      id: `stud-${id++}`,
+      x: s.x,
+      y: s.y,
+      r: s.r ?? spec.studRadius ?? r,
+      kind: 'stud',
+    });
+  }
+  if (spec.center) {
+    nails.push({
+      id: 'center',
+      x: spec.center.x,
+      y: spec.center.y,
+      r: spec.center.r,
+      kind: 'center',
+    });
+  }
+
+  return nails;
 }
 
 function generateSlots(

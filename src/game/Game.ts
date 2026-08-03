@@ -189,12 +189,14 @@ export class Game {
   }
 
   private onCollision(info: CollisionInfo): void {
+    const isBumper = info.label === 'bumper';
     const isPin = info.label === 'pin';
-    const color = isPin ? '#ffd166' : '#7c8bff';
-    this.fx.spawnFlash(info.x, info.y, isPin ? 22 : 16, color);
-    this.fx.spawnBurst(info.x, info.y, color, isPin ? 5 : 3, info.intensity);
+    const color = isBumper ? '#ffd54a' : isPin ? '#ffe14d' : '#4ddfff';
+    const size = isBumper ? 36 : isPin ? 22 : 16;
+    this.fx.spawnFlash(info.x, info.y, size, color);
+    this.fx.spawnBurst(info.x, info.y, color, isBumper ? 9 : isPin ? 5 : 3, info.intensity);
     this.sfx.bumper(info.intensity);
-    if (info.intensity > 0.55) this.haptic(8);
+    if (info.intensity > 0.55 || isBumper) this.haptic(isBumper ? 14 : 8);
   }
 
   private handleDrain(): void {
@@ -219,7 +221,7 @@ export class Game {
         });
       } else {
         this.score += slot.value;
-        const col = slot.jackpot ? '#ffd166' : '#ffe9a8';
+        const col = slot.jackpot ? '#ffd54a' : '#fff3c9';
         this.fx.spawnFloat(slot.centerX, slot.topY - 10, `+${slot.value}`, col, slot.jackpot ? 38 : 28);
         this.fx.spawnFlash(slot.centerX, slot.topY, slot.jackpot ? 80 : 50, col);
         this.fx.spawnBurst(slot.centerX, slot.topY, col, slot.jackpot ? 22 : 12, 1);

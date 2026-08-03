@@ -21,21 +21,31 @@
   "chute": {
     "width": 70,
     "leftWallTopY": 1060,
-    "diverter": { "x1": 622, "y1": 1060, "x2": 540, "y2": 980, "thickness": 14 }
+    "diverter": { "x1": 622, "y1": 1060, "x2": 540, "y2": 980, "thickness": 10 }
   },
   "pins": {
     "mode": "grid",
-    "radius": 13,
+    "radius": 10,
     "restitution": 0.5,
     "grid": {
-      "originX": 90,
-      "originY": 300,
-      "rows": 11,
-      "cols": 7,
-      "spacingX": 70,
-      "spacingY": 68,
+      "originX": 56,
+      "originY": 244,
+      "rows": 14,
+      "cols": 10,
+      "spacingX": 58,
+      "spacingY": 56,
       "stagger": true
-    }
+    },
+    "studRadius": 22,
+    "studRestitution": 0.82,
+    "studs": [
+      { "x": 308, "y": 410 },
+      { "x": 170, "y": 470 },
+      { "x": 446, "y": 470 },
+      { "x": 170, "y": 822 },
+      { "x": 446, "y": 822 }
+    ],
+    "center": { "x": 308, "y": 646, "r": 72 }
   },
   "slots": {
     "mode": "row",
@@ -43,7 +53,7 @@
     "bottomY": 1240,
     "leftX": 44,
     "rightX": 600,
-    "dividerThickness": 8,
+    "dividerThickness": 6,
     "cells": [
       { "value": 50 },
       { "value": 20 },

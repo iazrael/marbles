@@ -230,12 +230,15 @@ export class PhysicsWorld {
       }
     }
     for (const pin of this.board.pins) {
+      const isBumper = pin.kind === 'stud' || pin.kind === 'center';
       bodies.push(
         Bodies.circle(pin.x, pin.y, pin.r, {
           isStatic: true,
-          restitution: this.board.physics.pinRestitution,
+          restitution: isBumper
+            ? Math.max(this.board.physics.pinRestitution, 0.78)
+            : this.board.physics.pinRestitution,
           friction: 0.05,
-          label: 'pin',
+          label: isBumper ? 'bumper' : 'pin',
         }),
       );
     }
