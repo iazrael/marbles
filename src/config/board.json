@@ -1,48 +1,48 @@
 {
-  "design": { "width": 1280, "height": 720 },
+  "design": { "width": 720, "height": 1280 },
   "meta": {
     "name": "Marbles Classic",
-    "orientation": "landscape"
+    "orientation": "portrait"
   },
   "physics": {
     "gravity": { "x": 0, "y": 0.9 },
-    "ballRadius": 15,
+    "ballRadius": 16,
     "ballDensity": 0.005,
     "ballFriction": 0.005,
     "ballRestitution": 0.42,
     "ballAirFriction": 0.005,
-    "maxBallSpeed": 30,
+    "maxBallSpeed": 44,
     "wallRestitution": 0.3,
-    "pinRestitution": 0.55,
+    "pinRestitution": 0.5,
     "positionIterations": 8,
     "velocityIterations": 8
   },
-  "border": { "thickness": 26 },
+  "border": { "thickness": 28 },
   "chute": {
-    "width": 66,
-    "leftWallTopY": 600,
-    "diverter": { "x1": 1188, "y1": 600, "x2": 1110, "y2": 520, "thickness": 12 }
+    "width": 70,
+    "leftWallTopY": 1060,
+    "diverter": { "x1": 622, "y1": 1060, "x2": 540, "y2": 980, "thickness": 14 }
   },
   "pins": {
     "mode": "grid",
-    "radius": 11,
-    "restitution": 0.55,
+    "radius": 13,
+    "restitution": 0.5,
     "grid": {
-      "originX": 150,
-      "originY": 214,
-      "rows": 7,
-      "cols": 15,
-      "spacingX": 66,
-      "spacingY": 54,
+      "originX": 90,
+      "originY": 300,
+      "rows": 11,
+      "cols": 7,
+      "spacingX": 70,
+      "spacingY": 68,
       "stagger": true
     }
   },
   "slots": {
     "mode": "row",
-    "topY": 596,
-    "bottomY": 694,
-    "leftX": 40,
-    "rightX": 1148,
+    "topY": 1010,
+    "bottomY": 1240,
+    "leftX": 44,
+    "rightX": 600,
     "dividerThickness": 8,
     "cells": [
       { "value": 50 },
@@ -50,7 +50,6 @@
       { "value": 10 },
       { "effect": "extra-ball" },
       { "value": 100, "jackpot": true },
-      { "value": 5 },
       { "value": 10 },
       { "value": 20 },
       { "value": 50 }
@@ -60,12 +59,12 @@
     "startBalls": 5
   },
   "launcher": {
-    "width": 56,
-    "height": 22,
-    "restY": 642,
-    "maxPull": 64,
-    "launchAngleDeg": 9,
-    "minLaunchSpeed": 14,
-    "maxLaunchSpeed": 28
+    "width": 58,
+    "height": 24,
+    "restY": 1180,
+    "maxPull": 70,
+    "launchAngleDeg": 6,
+    "minLaunchSpeed": 20,
+    "maxLaunchSpeed": 40
   }
 }

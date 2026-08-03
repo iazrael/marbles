@@ -275,8 +275,8 @@ export class Game {
     const dx = (clientX - m.offsetX) / m.scale;
     const dy = (clientY - m.offsetY) / m.scale;
     const { width: w, height: h } = this.board.design;
-    // Generous bottom-right zone covering the chute + plunger (one-hand mobile).
-    return dx > w * 0.6 && dy > h * 0.42;
+    // Generous bottom-right zone covering the chute + plunger (one-hand thumb).
+    return dx > w * 0.5 && dy > h * 0.5;
   }
 
   private onResize = (): void => {
