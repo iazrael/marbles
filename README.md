@@ -1,84 +1,32 @@
-# 弹珠机 · Marbles
+# 野生球台 · 雨后温室
 
-A beautiful, mobile-first **pinball / pachinko** web game — trustworthy physics,
-config-driven boards, and a juicy, opinionated visual style. Built with
-TypeScript + Vite + matter.js, custom Canvas2D rendering, and synthesized
-Web Audio. No framework, no image/audio assets, ~37kb gzipped.
+一关竖屏弹珠游戏。按住并松开发射，触碰左右侧抬起挡板；键盘也可使用方向键和空格。点亮三盏花灯，触发「温室盛放」。一局三颗球，两次在球台上种下机关的机会；它们直接改变下一球的路线或救球机会。
 
-## Play
+## 本地运行
 
-```bash
-npm install
-npm run dev      # http://localhost:5173  (open on your phone via the LAN URL)
+需要 Node.js（22 或以上）。无需安装依赖。
+
+```sh
+node scripts/build.mjs
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Build & preview:
+打开 http://localhost:8080。(手机试玩请用可访问的 HTTPS 版本；手机的 localhost 不是电脑。)
 
-```bash
-npm run build
-npm run preview
+## 验证与资料
+
+```sh
+node --test tests/*.mjs
 ```
 
-Headless physics acceptance test (no DOM):
+- [首关需求、玩法与验收](docs/DESIGN.md)
+- [模块契约和共享几何](src/contract.js)
+- [确认的目标图](reference/approved.png)
 
-```bash
-node scripts/smoke.ts   # needs Node 23+ for native TS type-stripping
-```
+温室底图与各可动机关独立绘制，触摸操作、物理、得分和动画都是真实对局逻辑。没有账号、付费、广告或联网请求；设置与最好成绩仅保存在当前浏览器。
 
-### Controls
+## GitHub Pages
 
-- **Pull the plunger** (bottom-right): press + drag down, release to launch.
-  Drag distance maps 1:1 to launch power.
-- **Space** (desktop): hold to charge, release to fire.
-- **D**: toggle the debug overlay (FPS, bodies, collisions, launches).
-- **R**: restart the game. **SOUND** button: toggle SFX.
+[开始试玩](https://iazrael.github.io/marbles/) · [查看发布结果](https://github.com/iazrael/marbles/actions/workflows/pages.yml)
 
-### Rules
-
-You start with a fixed supply of balls. Launch one at a time — it arcs up the
-right chute, rains down through the pin field, and lands in a reward slot.
-Score accumulates (never decreases); the **+100** slot is the jackpot, and the
-green **+1 BALL** slot grants an extra ball. When every ball is drained, the
-game ends — tap **再来一局** to play again.
-
-## Architecture
-
-```
-src/
-├── config/board.json     # THE level: design size, walls, pins, slots, launcher, physics, game
-├── game/
-│   ├── types.ts          # BoardConfig → CompiledBoard, shared types
-│   ├── compileBoard.ts   # config → explicit physics geometry (pure function)
-│   └── Game.ts           # orchestrator: rAF loop, state machine, turn loop, scoring, juice wiring
-├── physics/
-│   └── PhysicsWorld.ts   # matter.js engine: gravity, CCD-stable collisions, plunger, drain
-├── render/
-│   ├── Renderer.ts       # custom Canvas2D renderer, sprite cache, design→screen transform
-│   └── FxSystem.ts       # particles, pin-flash, floating score text
-├── input/PlungerInput.ts # pointer events (mouse+touch) + keyboard fallback
-└── audio/Sfx.ts          # synthesized Web Audio SFX, lazy-unlock for mobile autoplay
-```
-
-### Design decisions
-
-- **Config-driven board.** Every wall, pin, slot, and launcher coordinate is
-  derived from `src/config/board.json` — edit the file and the layout changes.
-  This is an explicit P0 acceptance bar.
-- **Trustworthy physics.** Fixed-timestep accumulator, raised solver iterations,
-  per-frame speed clamp, and a stuck/drain safety net so play can never wedge.
-  Verified: 100 consecutive launches stable, 1594 collisions with no anomaly.
-- **Custom renderer over matter.js bodies** — sprite-cached pins/ball keep the
-  per-frame cost to `drawImage` calls (60 FPS on mobile).
-- **No redirect-ramp fragility.** The launcher imparts a slight leftward
-  velocity so the ball arcs into the field; a diverter lip keeps the plunger
-  zone clear.
-- **Mobile-first.** Landscape, large bottom-right grab zone (one-hand play),
-  `touch-action: none`, safe-area insets, haptics, autoplay-safe audio.
-
-## Project status
-
-Derived from the design docs in `docs/` (PRD, P0 physics, interaction, rules).
-Scope shipped: P0 physics foundation + P1 playable layer (scoring, slots,
-extra-ball, game over, restart) + mobile beauty/juice. Out of scope (reserved
-for later phases): growth/alchemy, bosses, leaderboards, save, multiplayer,
-shop, combos/multipliers.
+每次推送到 `main` 或从该分支手动运行工作流时，先跑测试，再将静态游戏打包到 `dist/` 并部署。只有网页入口、样式、运行时模块与游戏素材会进入网站，设计稿、文档和测试不随站点发布。

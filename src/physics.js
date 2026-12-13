@@ -1,0 +1,310 @@
+// 雨后温室 · deterministic, single-ball dynamics (logical px, seconds).
+// Coordinates are measured on the PLAYING surface, not the tops of the rails.
+// This module deliberately owns neither score, inventory nor wall-clock time.
+import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP } from './contract.js';
+
+const GRAVITY = 1380;
+const MAX_SPEED = 2280;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const unit = n => Number.isFinite(n) ? clamp(n, 0, 1) : 0;
+const idleInput = {};
+
+// Clockwise inner faces. The open end between the two lower guides is the
+// drain, not a sensor in the middle of a solid floor. The raised glass ramp
+// physically covers the region to the left of its inner steel lip.
+const rim = [
+  [475,1340],[465,1228],[454,1200],[425,1181],[211,1100],
+  [185,1084],[193,1041],[207,1010],[175,981],[117,934],[95,899],
+  [92,854],[103,730],[181,754],[224,747],[281,677],
+  [251,642],[211,614],[174,573],[161,531],[164,490],[183,448],
+  [212,425],[263,401],[307,371],[340,330],[355,272],[374,247],
+  [404,225],[462,206],[521,194],[582,190],[637,199],
+  [691,223],[719,221],[759,205],[802,212],[851,232],[884,258],
+  [898,289],[899,323],[888,363],[873,410],[917,435],[939,480],
+  [962,589],[959,630],[932,689],[928,737],[943,830],[940,875],
+  [926,906],[891,941],[849,971],[808,1006],[824,1040],[856,1081],
+  [833,1101],[622,1180],[590,1200],[580,1228],[570,1340],
+];
+const rails = rim.slice(1).map(([ex,ey],i) => {
+  const [x,y] = rim[i], dx=ex-x, dy=ey-y;
+  return {x,y,dx,dy, inv:1/(dx*dx+dy*dy),
+    l:Math.min(x,ex)-R, r:Math.max(x,ex)+R,
+    t:Math.min(y,ey)-R, b:Math.max(y,ey)+R};
+});
+
+// Sample a smooth centerline once, then travel by *distance* rather than
+// control point index. Even a short plunger tap fully clears the one-way gate.
+function track(points) {
+  let length = 0;
+  const nodes = [];
+  for (let i=0; i<points.length-1; i++) {
+    const p0=points[Math.max(i-1,0)], p1=points[i], p2=points[i+1],
+      p3=points[Math.min(i+2,points.length-1)];
+    for (let n=i?1:0; n<=12; n++) {
+      const t=n/12, u=t*t, w=u*t;
+      const at=j => 0.5*((-t+2*u-w)*p0[j]+(2-5*u+3*w)*p1[j]+
+        (t+4*u-3*w)*p2[j]+(w-u)*p3[j]);
+      const x=at(0), y=at(1), prev=nodes[nodes.length-1];
+      if (prev) length+=Math.hypot(x-prev.x,y-prev.y);
+      nodes.push({x,y,s:length});
+    }
+  }
+  return {nodes,length};
+}
+
+const launchPath = track([
+  [LAUNCH.x,LAUNCH.y],[1027,753],[1007,600],[973,454],[949,354],
+  [916,285],[884,253],[851,239],[813,239],
+]);
+const rampPath = track([
+  [RAMP.x,RAMP.y],[166,651],[116,598],[96,525],[109,459],
+  [152,401],[236,356],[285,314],[298,273],[295,224],
+  [326,194],[415,164],[540,151],[632,153],[687,170],
+  [712,193],[733,250],
+]);
+
+export function createPhysics() {
+  const ball = {};
+  const angles = [0,0], omega = [0,0];
+  const state = {ball,angles};
+  const quietUntil = Object.create(null);
+  let path, travel, speed, release, nextNode, entryX, entryY;
+  let time, slowX, slowY, slowAt, vineUsed, magnetUntil, assistedAt;
+  let events, hasCoil, hasMagnet, hasVine;
+
+  function resetDwell() { slowX=ball.x; slowY=ball.y; slowAt=time; }
+  function park() {
+    Object.assign(ball,{x:LAUNCH.x,y:LAUNCH.y,vx:0,vy:0,mode:'ready',progress:0});
+    for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
+    time=magnetUntil=0; vineUsed=false; assistedAt=-10;
+    for (const key in quietUntil) delete quietUntil[key];
+    resetDwell();
+  }
+
+  function emit(type, strength=1, i, cooldown=0) {
+    const key = i===undefined ? type : type+i;
+    if (quietUntil[key] > time) return;
+    quietUntil[key]=time+cooldown;
+    const evt = {type,x:ball.x,y:ball.y,strength:unit(strength)};
+    if (i!==undefined) evt.i=i;
+    events.push(evt);
+  }
+
+  function startPath(mode, curve, velocity, power) {
+    path=curve; nextNode=1; speed=velocity; travel=0; release=power;
+    entryX=ball.x-curve.nodes[0].x; entryY=ball.y-curve.nodes[0].y;
+    ball.mode=mode; ball.progress=0;
+  }
+  function launch(power) {
+    if (ball.mode!=='ready') return;
+    const pull=0.02 + 0.98*unit(power);
+    startPath('launch',launchPath,1390+780*pull,pull);
+    ball.vy=-speed;
+  }
+
+  function ride(dt) {
+    const launching=ball.mode==='launch';
+    travel=Math.min(path.length,travel+speed*dt);
+    const {nodes}=path;
+    while (nextNode<nodes.length-1 && nodes[nextNode].s<travel) ++nextNode;
+    const a=nodes[nextNode-1], b=nodes[nextNode];
+    const f=(travel-a.s)/(b.s-a.s), blend=Math.max(0,1-travel/148);
+    const x=a.x+f*(b.x-a.x)+blend*entryX, y=a.y+f*(b.y-a.y)+blend*entryY;
+    ball.vx=(x-ball.x)/dt; ball.vy=(y-ball.y)/dt;
+    ball.x=x; ball.y=y; ball.progress=travel/path.length;
+    if (travel>=path.length) {
+      ball.mode='free'; ball.progress=0;
+      // A weak shot falls onto the right bumper. A firmer pull can thread
+      // the upper orbit and strike the upper leaf; no forced score events.
+      if (launching) {
+        ball.vx=-540-985*release; ball.vy=352-540*release;
+      } else {
+        ball.vx=125+110*release; ball.vy=640+205*release;
+      }
+      resetDwell();
+    }
+  }
+
+  function moveFlippers(dt,input) {
+    for (let i=0; i<2; i++) {
+      const {up,rest}=FLIPPERS[i];
+      const pressed = i===0 ? input.left : input.right;
+      const target=pressed?up:rest, prev=angles[i];
+      // 94 ms solenoid rise, 107 ms spring return. A short tap can reverse
+      // mid-swing; no cooldown or repeat impulse while the button stays down.
+      const delta=(pressed?9.45:8.25)*dt;
+      angles[i]=prev+clamp(target-prev,-delta,delta);
+      // The return spring yields when a draining ball lies between the
+      // underside and the guide. Never squeeze the ball through a solid wall.
+      if (!pressed && prev!==rest && ball.mode==='free' && ball.y>880 &&
+          returnBlocked(i,angles[i]-prev)) angles[i]=prev;
+      omega[i]=(angles[i]-prev)/dt;
+    }
+  }
+
+  function returnBlocked(i,turn) {
+    const f=FLIPPERS[i], dx=ball.x-f.x, dy=ball.y-f.y;
+    const ax=Math.cos(angles[i]), ay=Math.sin(angles[i]);
+    const across=ax*dy-ay*dx, along=ax*dx+ay*dy;
+    if (turn*across<=0 || along<0 || along>f.len+f.tip+R) return false;
+    const k=(f.tip-f.base)/f.len;
+    const s=clamp(along+k*Math.abs(across)/Math.sqrt(1-k*k),0,f.len);
+    return (dx-ax*s)**2+(dy-ay*s)**2 < (R+f.base+k*s)**2;
+  }
+
+  function collideFlipper(i) {
+    const f=FLIPPERS[i], dx=ball.x-f.x, dy=ball.y-f.y;
+    if (Math.abs(dx)>f.len+f.base+R || Math.abs(dy)>f.len+f.base+R) return;
+    const ax=Math.cos(angles[i]), ay=Math.sin(angles[i]);
+    const k=(f.tip-f.base)/f.len;
+    // Envelope of a continuum of disks from hinge to tip (tapered capsule).
+    // Include the taper term when projecting; otherwise resting balls stick.
+    const s=clamp(dx*ax+dy*ay+k*Math.abs(dy*ax-dx*ay)/Math.sqrt(1-k*k),0,f.len);
+    const hx=dx-s*ax, hy=dy-s*ay, d2=hx*hx+hy*hy;
+    const rad=f.base+s*k, gap=R+rad;
+    if (d2>=gap*gap) return;
+    const d=Math.sqrt(d2), nx=d?hx/d:0, ny=d?hy/d:-1;
+    ball.x+=nx*(gap-d); ball.y+=ny*(gap-d);
+    // Contact normal speed is measured against the *moving* rubber face,
+    // not a fixed launch vector. Contact point and press timing determine aim.
+    const arm=omega[i]*s*(ax*ny-ay*nx);
+    const close=arm-(ball.vx*nx+ball.vy*ny);
+    if (close<=0) return;
+    const live=arm>100;
+    const e=live?0.56:close<100?0:0.37;
+    const impulse=close*(1+e);
+    const slip=ball.vy*nx-ball.vx*ny-omega[i]*(s*(ax*nx+ay*ny)+rad);
+    // Arcade rubber transfers some outgoing shear along the blade as it
+    // flexes. This bounded outward bias grows towards the tip: an early
+    // press drives up-table, a later shot crosses the table. No target lock.
+    const friction=live ? Math.sign(omega[i])*0.23*impulse*(s/f.len)
+      : clamp(slip*0.055,-0.22*close,0.22*close);
+    ball.vx+=nx*impulse+ny*friction; ball.vy+=ny*impulse-nx*friction;
+    if (close>160) emit('flipper',close/2200,i,0.085);
+  }
+
+  function collideRails() {
+    for (const segment of rails) {
+      if (ball.x<segment.l || ball.x>segment.r || ball.y<segment.t || ball.y>segment.b) continue;
+      const dx=ball.x-segment.x, dy=ball.y-segment.y;
+      const q=clamp((dx*segment.dx+dy*segment.dy)*segment.inv,0,1);
+      const hx=dx-q*segment.dx, hy=dy-q*segment.dy;
+      const d2=hx*hx+hy*hy;
+      if (d2>=R*R) continue;
+      const d=Math.sqrt(d2)||1, nx=hx/d, ny=hy/d;
+      ball.x+=nx*(R-d); ball.y+=ny*(R-d);
+      const close=-(ball.vx*nx+ball.vy*ny);
+      if (close<=0) continue;
+      const kick=close*(close>85?1.68:1);
+      ball.vx+=nx*kick; ball.vy+=ny*kick;
+      if (close>190) emit('wall',close/1500,undefined,0.064);
+    }
+  }
+
+  function collidePost(post,type,i) {
+    const hx=ball.x-post.x, hy=ball.y-post.y, d2=hx*hx+hy*hy;
+    const gap=post.r+R;
+    if (d2>=gap*gap) return;
+    const d=Math.sqrt(d2), nx=d?hx/d:0, ny=d?hy/d:1;
+    ball.x+=nx*(gap-d); ball.y+=ny*(gap-d);
+    const close=-(ball.vx*nx+ball.vy*ny);
+    if (close<=0) return;
+    const active=!(quietUntil[i===undefined?type:type+i]>time);
+    const rebound=active ? clamp(0.70*close+495,710,1440) : close*0.54;
+    ball.vx+=nx*(close+rebound); ball.vy+=ny*(close+rebound);
+    if (!active) return;
+
+    emit(type,Math.max(0.42,close/1250),i,0.14);
+  }
+
+  function free(dt,input) {
+    const {magnet,coil,vine}=SOCKETS;
+    if (hasMagnet && time>magnetUntil) {
+      const dx=magnet.x-ball.x, dy=magnet.y-ball.y, d=Math.hypot(dx,dy);
+      if (d>0 && d<235) {
+        const force=4200*(1-d/235)*dt/d;
+        ball.vx+=dx*force; ball.vy+=dy*force;
+      }
+    }
+    const damp=1-0.078*dt;
+    ball.vx*=damp; ball.vy=ball.vy*damp+GRAVITY*dt;
+    ball.x+=ball.vx*dt; ball.y+=ball.vy*dt;
+
+    // Capture only a directed shot entering the glass mouth. A ball dropping
+    // down the side guide rolls past it, rather than scoring by proximity.
+    const rx=ball.x-RAMP.x, ry=ball.y-RAMP.y;
+    const into=-(0.73*ball.vx+0.68*ball.vy);
+    if (rx>-28 && ry>-24 && rx*rx+ry*ry<(RAMP.r+R)* (RAMP.r+R) &&
+        into>300 && ball.vx<110 && ball.vy<155) {
+      const power=unit(into/MAX_SPEED);
+      emit('ramp'); startPath('ramp',rampPath,1140+320*power,power); return;
+    }
+
+    // Two constraint sweeps avoid edge jitter at seams, notably when a
+    // returning flipper meets a side guide. Separating contacts never kick.
+    for (let pass=0; pass<2; pass++) {
+      collideRails();
+      if (ball.y<430) for (let i=0; i<3; i++) collidePost(BUMPERS[i],'bumper',i);
+      if (hasCoil) collidePost(coil,'coil');
+      if (ball.y>880) { collideFlipper(0); collideFlipper(1); }
+    }
+
+    // The flower is a magnetic field, not another solid post. It catches
+    // the sphere and releases it diagonally. A rising shot carries its
+    // lift through the field to the left ramp. A falling ball loses that
+    // energy and feeds back toward the opposite bat instead.
+    if (hasMagnet && time>magnetUntil &&
+        (ball.x-magnet.x)**2+(ball.y-magnet.y)**2 < (magnet.r+0.5*R)**2) {
+      magnetUntil=time+2.65;
+      const bias=clamp(ball.vx/1500,-1,1);
+      const drive=clamp(-ball.vy/900,0,1);
+      ball.vx=-860-420*drive+120*bias;
+      ball.vy=-205-385*drive-180*bias;
+      emit('magnet');
+    }
+    if (ball.y>=vine.y && hasVine && input.shield && !vineUsed && ball.vy>0) {
+      // Arc over the flipper tips to the side return, below the ramp.
+      // The vine buys another shot; it's not itself a scoring shot.
+      vineUsed=true; ball.vy=-1010; ball.vx=ball.x>vine.x?-420:420;
+      emit('vine');
+    }
+    if (ball.y>=DRAIN.y) {
+      ball.mode='drained'; ball.vx=ball.vy=0;
+      emit('drain'); return;
+    }
+
+    const v=Math.hypot(ball.vx,ball.vy);
+    if (v>MAX_SPEED) { ball.vx*=MAX_SPEED/v; ball.vy*=MAX_SPEED/v; }
+    // Don't spoil a legitimate catch on a raised bat. A ball marooned in
+    // the same 40 px pocket for 2s gets a small mechanical table nudge.
+    const held=(input.left && ball.x<435 || input.right && ball.x>610) && ball.y>915;
+    if (held || (ball.x-slowX)**2+(ball.y-slowY)**2>1600) resetDwell();
+    else if (time-slowAt>2.1 && time-assistedAt>2.1) {
+      ball.vx=ball.x<520?530:-530; ball.vy=-670;
+      assistedAt=time; resetDwell(); emit('rescue');
+    }
+  }
+
+  function step(seconds=STEP,input=idleInput) {
+    events=[];
+    if (!(seconds>0) || !Number.isFinite(seconds) || ball.mode==='drained') return events;
+    hasCoil=!!input.modules?.includes('coil');
+    hasMagnet=!!input.modules?.includes('magnet');
+    hasVine=!!input.modules?.includes('vine');
+    // At 120 Hz the worst relative translation of tip + moving ball is
+    // < 12px per substep: well below R. Never fast-forward an unbounded dt.
+    const count=Math.ceil(Math.min(seconds,1/15)*360), dt=Math.min(seconds,1/15)/count;
+    for (let n=0; n<count; n++) {
+      time+=dt;
+      moveFlippers(dt,input);
+      if (ball.mode==='ready') ball.y=LAUNCH.y+48*unit(input.power);
+      else if (ball.mode==='free') free(dt,input);
+      else if (ball.mode==='launch' || ball.mode==='ramp') ride(dt);
+      if (ball.mode==='drained') break;
+    }
+    return events;
+  }
+
+  park();
+  return { state, park, launch, step };
+}

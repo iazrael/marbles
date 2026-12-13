@@ -1,12 +1,4 @@
-node_modules
-dist
-dist-ssr
-*.local
-.DS_Store
-.vite
-coverage
+dist/
 *.log
-.omc/*
-.playwright-mcp/
-/*.png
-.vercel
+*-preview.jpg
+qa-output/

@@ -1,0 +1,356 @@
+import { STEP } from './contract.js';
+import { PARTS, newRun, choose, fire, tick, applyHit, leafCount, options } from './rules.js';
+import { createPhysics } from './physics.js';
+import { createSound } from './audio.js';
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'), table=$('table'), canvas=$('field'), sheet=$('sheet'), veil=$('veil'), content=$('content');
+const launch=$('launch'), feedback=$('feedback'), pause=$('pause'), keys=new Map();
+const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const stored=(key,fallback)=>{try{return localStorage.getItem('wild.pinball.'+key)??fallback;}catch{return fallback;}};
+function write(key,v){try{localStorage.setItem('wild.pinball.'+key,String(v));}catch{/* Private storage disabled. */}}
+const digits=n=>String(Math.trunc(n)).padStart(6,'0').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=value; };
+const best=Number(stored('best',0));
+let record=Number.isSafeInteger(best)&&best>=0 ? best:0;
+let oneHand=stored('oneHand','0')==='1';
+const audio=createSound(stored('muted','0')==='1');
+const p=createPhysics();
+let run=newRun(), previousPhase='ready', renderer, running=false;
+let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
+let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
+let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
+const held={left:false,right:false};
+// At low frame rates a tap can begin and end between two RAF callbacks.
+// Latch just the first coil impulse (4 ticks), never a full swing or a second hit.
+const impulse={left:0,right:0};
+const gameOn=()=>run.phase==='ready'||run.phase==='playing';
+
+function resize(){
+  if (!renderer) return;
+  const w=stage.clientWidth,h=stage.clientHeight;
+  if (!w || !h) return;
+  stage.style.setProperty('--w',w+'px');
+  const safeTop=parseFloat(getComputedStyle(document.querySelector('header')).paddingTop)-3;
+  const insets=getComputedStyle(veil);
+  const safeBottom=parseFloat(insets.paddingBottom)-12;
+  const topUI=Math.max(58, Math.min(83, w*.19))+safeTop;
+  const bottomUI=Math.max(58,Math.min(84,w*.19))+safeBottom;
+  const room=Math.max(0,h-w*4/3);
+  const outside=Math.max(h-w*1.74,Math.min(room,topUI+bottomUI));
+  const top=Math.round(outside*topUI/(topUI+bottomUI));
+  const bottom=Math.round(outside-top);
+  stage.style.setProperty('--top',top+'px');
+  stage.style.setProperty('--bottom',bottom+'px');
+  renderer.resize(canvas.clientWidth,canvas.clientHeight,Math.min(window.devicePixelRatio||1,3));
+  if(run.phase==='paused') draw(0);
+}
+function post(e){events.push(e);audio.play(e);}
+function show(text,sec=1.25,priority=1,look=''){
+  if (feedbackUntil>time && feedbackPriority>priority) return;
+  feedbackUntil=time+sec;feedbackPriority=priority;
+  $('goal').hidden=true;feedback.className='flash '+look; feedback.textContent=text;
+}
+function silence(){$('goal').hidden=false;feedback.textContent='';feedback.className='';feedbackUntil=0;feedbackPriority=0;}
+function setSide(side,down){
+  if (held[side]===down) return;
+  held[side]=down;
+  if(down)impulse[side]=4;
+  stage.classList.toggle(side+'-down',down);
+  $(side).setAttribute('aria-pressed',String(down));
+  audio.play({type:down?'flip':'release',i:side==='left'?0:1,x:side==='left'?212:834});
+}
+function syncKeys(){
+  let l=false,r=false;
+  for(const side of keys.values()){ if(side==='left') l=true; if(side==='right') r=true; }
+  setSide('left',l||(oneHand&&r));setSide('right',r||(oneHand&&l));
+}
+function setCharge(on){
+  stage.classList.toggle('charging',on);
+  if(!on){power=0;charge=null;launch.style.removeProperty('--power');}
+  put('launchText',on?'松开发射':'按住蓄力');
+  put('releaseHint',on?'蓄力中':'松开发射');
+}
+function clearInput(){
+  keys.clear();syncKeys();impulse.left=impulse.right=0;setCharge(false);
+  for(const el of [$('left'),$('right'),launch]) el.blur();
+}
+function startCharge(id){
+  if(charge!==null || run.phase!=='ready') return;
+  charge=id;chargeStart=performance.now();setCharge(true);
+}
+function getPower(){return Math.max(0,Math.min(1,(performance.now()-chargeStart)/960));}
+function launchBall(force){
+  const e=fire(run); if(!e)return;
+  p.launch(force);setCharge(false);activeTime=0;
+  post(e);silence();hud();
+}
+function endControl(id,cancel=false){
+  // Mobile Safari can require the ending touch to unlock an AudioContext.
+  if(!cancel&&(id===charge||keys.has(id)))audio.unlock();
+  if(id===charge){ if(cancel) setCharge(false); else launchBall(getPower()); }
+  if(keys.delete(id)){
+    syncKeys();
+    if(cancel){
+      if(!held.left)impulse.left=0;
+      if(!held.right)impulse.right=0;
+    }
+  }
+}
+function pressPad(id,side){
+  if(!gameOn()||keys.has(id))return;
+  keys.set(id,side);syncKeys();
+  if(run.phase==='playing')didUseBoard=true;
+}
+function pointerDown(e){
+  if(!gameOn() || (e.pointerType==='mouse'&&e.button!==0))return;
+  e.preventDefault();audio.unlock();
+  const b=table.getBoundingClientRect();
+  const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+  const shooting=run.phase==='ready'&&(e.currentTarget===launch || (x>.86&&y>.21&&y<.85) || (x>.2&&x<.8&&y>.77));
+  const id='p'+e.pointerId;
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+  if(shooting)startCharge(id);
+  else pressPad(id,e.currentTarget.dataset.pad);
+}
+for(const el of [$('left'),$('right'),launch]){
+  el.addEventListener('pointerdown',pointerDown);
+  el.addEventListener('lostpointercapture',e=>endControl('p'+e.pointerId,true));
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+window.addEventListener('pointerup',e=>endControl('p'+e.pointerId));
+window.addEventListener('pointercancel',e=>endControl('p'+e.pointerId,true));
+launch.addEventListener('click',e=>{
+  // Keyboard, switch control and assistive activation don't dispatch a pointer pair.
+  if(e.detail===0 && run.phase==='ready' && charge===null){audio.unlock();launchBall(.6);}
+});
+const mapping={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+window.addEventListener('keydown',e=>{
+  if(!running||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.code==='Escape'||e.code==='KeyP'){
+    if(e.repeat)return;
+    e.preventDefault();
+    if(run.phase==='paused')resume();else if(gameOn())pauseGame();
+    return;
+  }
+  if(!gameOn()){
+    if(e.code==='Tab'&&!veil.hidden){
+      const buttons=[...content.querySelectorAll('button')];
+      const i=buttons.indexOf(document.activeElement);
+      if(i<0||(e.shiftKey&&i===0)||(!e.shiftKey&&i===buttons.length-1)){
+        e.preventDefault();buttons[e.shiftKey?buttons.length-1:0]?.focus();
+      }
+    }
+    return;
+  }
+  if(e.code==='KeyM'&&!e.repeat){toggleSound();show(audio.muted?'声音已关':'声音已开');return;}
+  let side=mapping[e.code];
+  if((e.code==='Enter'||e.code==='Space')&&document.activeElement?.dataset.pad)side=document.activeElement.dataset.pad;
+  if(side) {
+    e.preventDefault();
+    if(!e.repeat){audio.unlock();pressPad(e.code,side);}
+  } else if(e.code==='Space'&&run.phase==='ready'&&document.activeElement!==pause){
+    e.preventDefault();
+    if(!e.repeat){audio.unlock();startCharge(e.code);}
+  }
+});
+window.addEventListener('keyup',e=>{
+  if(charge===e.code||keys.has(e.code)){e.preventDefault();endControl(e.code);}
+});
+function toggleSound(){audio.setMuted(!audio.muted);write('muted',audio.muted?1:0);}
+function updateModes(){
+  if(!$('sound')) return;
+  $('sound').textContent='声音 · '+(audio.muted?'关':'开');
+  $('sound').setAttribute('aria-pressed',String(!audio.muted));
+  $('hand').textContent='单手 · '+(oneHand?'开':'关');
+  $('hand').setAttribute('aria-pressed',String(oneHand));
+  put('handTip',oneHand?'点任意一侧，两块挡板一起弹起。':'点左、右半屏，分别控制两块挡板。');
+}
+function openSheet(title,body,seal='雨后温室'){
+  clearInput();silence();table.inert=true;
+  put('heading',title);put('seal',seal);content.innerHTML=body;
+  veil.hidden=false;sheet.scrollTop=0;sheet.focus({preventScroll:true});hud();
+}
+function closeSheet(){
+  veil.hidden=true;table.inert=false;content.replaceChildren();
+  clearInput();prev=0;residual=0;hud();
+}
+function pauseGame(){
+  if(!running || !gameOn()) return;
+  previousPhase=run.phase; run.phase='paused'; audio.pause(true);
+  openSheet('已暂停',
+    '<button id="continue" class="metal">继续游戏</button>'+
+    '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
+    '<p id="handTip" class="tip"></p>'+
+    '<p class="tip">打亮三盏花灯，让温室盛放。<br>左坡充电，下一次撞灯可多亮一盏。</p>'+
+    '<button id="restart" class="dim">重新开始</button>');
+  updateModes();
+  $('continue').onclick=resume;
+  $('hand').onclick=()=>{oneHand=!oneHand;write('oneHand',oneHand?1:0);updateModes();};
+  $('sound').onclick=()=>{toggleSound();updateModes();};
+  $('restart').onclick=()=>{
+    if(!run.score&&run.phase==='paused'&&previousPhase==='ready'&&run.number===1){reset();return;}
+    put('heading','重新开始？');
+    content.innerHTML='<p class="tip">这一局的进度会清空。</p><button class="metal" id="restartYes">确认重开</button><button class="dim" id="back">继续本局</button>';
+    $('restartYes').onclick=reset;$('back').onclick=resume;
+    $('back').focus({preventScroll:true});
+  };
+}
+function resume(){
+  if(run.phase!=='paused')return;
+  run.phase=previousPhase; closeSheet();audio.pause(false);
+  if(run.phase==='playing')show('继续',.58);
+}
+pause.onclick=pauseGame;
+function reset(){
+  run=newRun();p.park();activeTime=0;time=0;banked=0;
+  didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
+  events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
+}
+function offer(){
+  const ids=options(run);
+  const cards=ids.map(id=>{
+    const o=PARTS[id];
+    return '<button class="choice" data-part="'+id+'"><img alt="" src="./assets/'+id+'.webp">'+
+      '<span><strong>'+o.name+'<small>'+o.place+'</small></strong>'+o.effect+'</span></button>';
+  }).join('');
+  openSheet('种下一件机关', cards+
+    '<p class="tip">已亮的花灯保留，机关持续到本局结束。</p>',
+    '第 '+run.number+' 球结束 · 还剩 '+(3-run.number)+' 球');
+  for(const button of content.querySelectorAll('.choice')){
+    button.onclick=()=>{
+      const e=choose(run,button.dataset.part); if(!e)return;
+      audio.unlock();p.park();closeSheet();post(e);
+      show(PARTS[e.module].name+'已生长',1.16);goalUntil=time+4;
+    };
+  }
+}
+function finish(){
+  isNew=run.score>record;
+  if(isNew){record=run.score;write('best',record);}
+  audio.play({type:'over'});
+  const stats=run.blooms?'盛放 '+run.blooms+' 次':'最多点亮 '+run.bestLit+' / 3 盏';
+  const tip=run.blooms
+   ?'再种一种机关，试试不同的球路。'
+   :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
+   :run.modules.includes('coil')?'让蓄电的球撞到引雷柱，一次点亮三灯。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
+  openSheet(run.blooms?'温室盛放':'雨歇了',
+    '<div class="result"><b>'+digits(run.score)+'</b><p>'+stats+' · 最高连击 ×'+run.bestStreak+
+    '</p><p>'+(isNew?'新纪录':'最佳')+' · '+digits(record)+'</p></div><p class="tip">'+tip+'</p>'+
+    '<button class="metal" id="again">再来一局</button>',run.blooms?'雨后温室 · 通关':'雨后温室 · 本局结束');
+  $('again').onclick=reset;
+}
+function onBlur(){
+  if(!running)return;
+  if(gameOn())pauseGame();else clearInput();
+  audio.pause(true);prev=residual=0;
+}
+window.addEventListener('blur',onBlur);
+window.addEventListener('pagehide',onBlur);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)onBlur();
+  else if(run.phase!=='paused')audio.pause(false);
+});
+window.addEventListener('focus',()=>{if(running&&run.phase!=='paused')audio.pause(false);});
+function hud(){
+  const {phase,lit,streak,charged,blooms,number}=run;
+  if(stage.dataset.phase!==phase)stage.dataset.phase=phase;
+  const remaining=3-number+(phase==='over'||phase==='choice'?0:1);
+  if(hudBalls!==remaining){
+    [...$('balls').children].forEach((el,i)=>el.classList.toggle('spent',i>=remaining));
+    $('balls').setAttribute('aria-label','剩余 '+remaining+' 球');hudBalls=remaining;
+  }
+  stage.classList.toggle('charged',charged);
+  if(banked!==run.score||!run.score){banked=run.score;put('score',digits(banked));}
+  const count=leafCount(lit);
+  let goal=charged?(run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
+         :run.bloomTime>0?'三灯齐亮 · 温室盛放'
+         :run.saved?'开球保护 · 原球重发'
+         :phase==='ready'&&number>1&&time<goalUntil?PARTS[run.modules.at(-1)].hint
+         :count?'花灯 '+count+' / 3 · 还差'+(3-count===1?'一':'两')+'盏'
+         :blooms?'盛放 '+blooms+' 次 · 再点亮三灯':'点亮三盏花灯';
+  put('goal',goal);
+  if(phase==='playing'){
+    const protect=run.protection>0||run.exitingLauncher&&run.saver;
+    put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:'雨后温室');
+    const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
+    put('coach',!didUseBoard||activeTime<4.5?next:charged?'瞄准发光目标':run.modules.includes('magnet')?'右下磁花可把球送上坡':'右板瞄准左坡，可充电');
+  }
+  if(feedbackUntil&&time>feedbackUntil)silence();
+}
+function step(){
+  const input={left:held.left||impulse.left>0,right:held.right||impulse.right>0,
+    power,modules:run.modules,shield:run.shield&&!run.saver};
+  if(impulse.left)impulse.left--;
+  if(impulse.right)impulse.right--;
+  const contacts=p.step(STEP,input);
+  tick(run,STEP,p.state.ball.mode);
+  if(run.phase==='playing')activeTime+=STEP;
+  for(const e of contacts){
+    const gain=run.score;
+    const extras=applyHit(run,e);
+    post({...e,points:run.score-gain});
+    for(const additional of extras)post(additional);
+    if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',1.35,4,'bright');
+    else if(extras.some(ev=>ev.type==='discharge'))show('连锁点灯',.92,3,'spark');
+    else if(e.type==='ramp')show('琥珀坡道 · 充电',1.08,2,'spark');
+    else if(e.type==='vine')show('藤蔓救球',1,2);
+    else if(e.type==='magnet')show('磁花回弹',.72,1);
+    if(e.type==='drain'){
+      if(run.phase==='ready'){
+        clearInput();p.park();show('开球保护 · 原球重发',1.4,4);
+      } else if(run.phase==='choice') offer();
+      else if(run.phase==='over')finish();
+      return;
+    }
+  }
+}
+function draw(dt){
+  renderer.render({
+    time,dt,phase:run.phase,ball:p.state.ball,angles:p.state.angles,...held,power,
+    // The physical vine stays visible while launch protection takes precedence.
+    modules:run.modules,shield:run.shield,charged:run.charged,
+    lit:run.bloomTime>0?7:run.lit,blooms:run.blooms,reducedMotion:lowMotion.matches
+  },events);
+  events=[];
+}
+function loop(stamp){
+  try {
+    const dt=prev?Math.min(.065,Math.max(0,(stamp-prev)/1000)):0;
+    prev=stamp;
+    if(run.phase!=='paused' && !document.hidden){
+      time+=dt;
+      if(charge!==null){
+        power=getPower();
+        launch.style.setProperty('--power',power.toFixed(3));
+        put('releaseHint',power>=1?'蓄力已满':'蓄力中');
+      }
+      if(gameOn()){
+        residual+=dt;
+        for(let i=0;i<8&&residual>=STEP&&gameOn();i++){
+          residual-=STEP;step();
+        }
+      }else residual=0;
+      hud();audio.update(p.state.ball,power,run.phase);draw(dt);
+    }
+    requestAnimationFrame(loop);
+  } catch(error) { fail(error); }
+}
+function fail(error){
+  running=false;audio.pause(true);
+  console.error('温室无法运行',error);
+  $('boot').hidden=false;
+  $('boot').innerHTML='<div class="intro"><h1>球台未能就绪</h1><button class="metal" id="retry">重新载入</button></div>';
+  $('retry').onclick=()=>location.reload();
+}
+async function boot(){
+  const {createRenderer}=await import('./render.js');
+  renderer=await createRenderer(canvas);
+  resize();hud();draw(0);
+  $('boot').hidden=true;running=true;
+  new ResizeObserver(resize).observe(stage);
+  window.addEventListener('resize',resize);
+  window.visualViewport?.addEventListener('resize',resize);
+  requestAnimationFrame(loop);
+}
+boot().catch(fail);

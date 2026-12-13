@@ -1,25 +1,54 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#3a0f5c" />
-    <meta name="color-scheme" content="dark" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'none';"
-    />
-    <title>弹珠机 · Marbles</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='34' fill='%23ffd166'/%3E%3C/svg%3E" />
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071b18">
+<meta name="description" content="三颗银球，三盏花灯。在雨后的温室里种下会改变球路的机关。">
+<title>野生球台 · 雨后温室</title>
+<link rel="preload" href="./assets/conservatory.webp" as="image">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="surround" aria-hidden="true"></div>
+<main id="stage" aria-label="野生球台 · 雨后温室" data-phase="loading">
+  <div id="table">
+    <canvas id="field" aria-label="温室弹珠台，左侧琥珀坡道，顶部三盏花灯">请使用支持画布的浏览器打开。</canvas>
+    <div id="touch" aria-label="球台操作">
+      <button type="button" id="left" aria-label="左挡板" aria-keyshortcuts="ArrowLeft A" data-pad="left"></button>
+      <button type="button" id="right" aria-label="右挡板" aria-keyshortcuts="ArrowRight D" data-pad="right"></button>
+    </div>
+    <header>
+      <div id="meters">
+        <div id="plaque"><output id="score" aria-live="off" aria-label="分数">000 000</output></div>
+        <div id="balls" role="img" aria-label="还有三球"><i></i><i></i><i></i></div>
+        <span class="filler"></span>
+        <button id="pause" type="button" aria-label="暂停" aria-keyshortcuts="P Escape"><span></span></button>
+      </div>
+      <div id="mission"><span class="rule"></span><span id="goal">点亮三盏花灯</span><span id="feedback" aria-live="polite" aria-atomic="true"></span><span class="rule"></span></div>
+    </header>
+    <div id="deck">
+      <div class="paddle lower-left" aria-hidden="true"><div class="wing"><i></i></div></div>
+      <div id="launchArea">
+        <button type="button" id="launch" aria-keyshortcuts="Space"><span id="launchText">按住蓄力</span><span class="meter"><i></i></span></button>
+        <span id="releaseHint">松开发射</span>
+      </div>
+      <div id="inPlay"><strong id="chain"></strong><span id="coach"></span></div>
+      <div class="paddle lower-right" aria-hidden="true"><div class="wing"><i></i></div></div>
+    </div>
+  </div>
+  <section id="veil" hidden>
+    <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="heading" tabindex="-1">
+      <p id="seal">雨后温室</p>
+      <h1 id="heading"></h1>
+      <div id="content"></div>
+    </div>
+  </section>
+  <div id="boot" role="status">
+    <div class="intro"><i></i><h1>雨后温室</h1><p>野 生 球 台</p></div>
+  </div>
+  <noscript>需要启用 JavaScript 才能发射弹珠。</noscript>
+</main>
+<script type="module" src="./src/boot.js"></script>
+</body>
 </html>
