@@ -2,6 +2,7 @@
 // and individual pieces. No scoreboard, moving part or glowing lamp lives in the
 // table texture. The pinball is always composited last for legibility.
 import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH } from './contract.js';
+import { createKinetics } from './kinetics.js';
 
 const TAU=Math.PI*2;
 const clamp=(a,lo=0,hi=1)=>Math.max(lo,Math.min(hi,a));
@@ -111,11 +112,11 @@ export async function createRenderer(canvas) {
   let scale=1,extra=0,previousX=0,previousY=0,haveBall=false;
   const Y=y=>y+extra*weight(y);
   const particles=[],flashes=[],trail=[];
-  let grown={}, hits=[-100,-100,-100], bolt=-100, surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
-  let dischargeAt=[0,0], glowTarget=[0,0];
+  const kinetics=createKinetics(c,Y,light,rampDots);
+  let grown={}, hits=[-100,-100,-100], surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
-    hits.fill(-100);bolt=surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
+    kinetics.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
   };
   // Flush, inlaid, visibly unoccupied docking points. No false raised collision.
   function socket(ctx,key){
@@ -166,7 +167,7 @@ export async function createRenderer(canvas) {
       const [x,y]=rampDots[i];
       const phase=(t*.55-i/rampDots.length+2)%1;
       const activated=f.time-rampGlow<.92;
-      const alpha=activated ? .37:.08+.16*Math.pow(phase,4);
+      const alpha=activated ? .18:.08+.16*Math.pow(phase,4);
       light(activated?color.ice:color.gold,x,Y(y),53,41,alpha);
     }
     const pulse=f.reducedMotion ? .5:.5+.5*Math.sin(4*t);
@@ -283,6 +284,7 @@ export async function createRenderer(canvas) {
         vx:Math.cos(a)*v,vy:Math.sin(a)*v-(kind==='petal'?119:44),size:(kind==='petal'?5:1.4)*(1+Math.random())});
     }
   }
+  const signature=new Set(['launch','flipper','bumper','ramp','discharge','bloom']);
   function ingest(f,events){
     const t=f.time;
     for(const e of events){
@@ -296,10 +298,13 @@ export async function createRenderer(canvas) {
       if(type==='magnet')magHit=t;
       if(type==='vine')vinePop=t;
       if(type==='ramp')rampGlow=t;
-      if(type==='discharge'){bolt=t;dischargeAt=[x,y];}
       if(type==='bloom'){
-        surge=t;glowTarget=[532,583];
-        if(!f.reducedMotion)for(const [px,py] of [[315,410],[740,405],[172,905],[892,905],[535,574]])burst(px,py,t+.2,'#ffe4b8',12,'petal');
+        surge=t;
+        if(!f.reducedMotion)for(const [px,py] of [[315,410],[740,405],[172,905],[892,905],[535,574]])burst(px,py,t+.47,'#ffe4b8',9,'petal');
+      }
+      if(signature.has(type)&&!f.reducedMotion){
+        if(type!=='flipper'||(e.strength??1)>=.13)kinetics.add(e,t);
+        continue;
       }
       if(!Number.isFinite(x+y))continue;
       const hue=type==='coil'||type==='ramp'||type==='discharge'?color.ice:
@@ -322,43 +327,6 @@ export async function createRenderer(canvas) {
         c.globalAlpha=.58*(1-u);
         oval(c,e.x,Y(e.y),21+80*u,17+66*u,null,e.col,2.8);
         c.globalAlpha=1;
-      }
-    }
-    if(t-bolt<.35&&!f.reducedMotion){
-      const [x,y]=dischargeAt;
-      c.globalAlpha=clamp(1-(t-bolt)/.35);
-      for(const p of BUMPERS){
-        const points=[];
-        for(let j=0;j<=13;j++){
-          const u=j/13;
-          const noise=10*Math.sin(122*j+Math.floor(t*27)*7)*Math.sin(u*Math.PI);
-          points.push([x+(p.x-x)*u+noise,Y(y+(p.y-y)*u)-noise]);
-        }
-        path(c,points,'#3adaff66',9);path(c,points,'#bcfaff',2.6);
-      }
-      c.globalAlpha=1;
-    }
-    if(t-surge<1.22){
-      const u=(t-surge)/1.22;
-      const [x,y]=glowTarget;
-      if(!f.reducedMotion){
-        const flow=clamp(u*3);
-        for(const p of BUMPERS){
-          const trail=[];
-          for(let n=0;n<19;n++){
-            const v=flow*n/18;
-            trail.push([p.x+(x-p.x)*v+(p.x-x)*.58*Math.sin(v*Math.PI),Y(p.y+(y-p.y)*v)]);
-          }
-          c.globalAlpha=clamp(1-u*1.55);
-          path(c,trail,'#ffad40aa',8);path(c,trail,'#fffad5',2.5);
-          light('#ffdc9f',...trail[18],40,40,1);
-        }
-        c.globalAlpha=1;
-        const ring=clamp((u-.31)/.69);
-        c.globalAlpha=Math.sin(ring*Math.PI)*.45;
-        oval(c,x,Y(y),30+ring*527,20+ring*432,null,'#ffdc8e',2.5);
-        c.globalAlpha=1;
-        light('#ffcb73',x,Y(y),380,330,.45*Math.sin(ring*3.14));
       }
     }
     if(t-vinePop<.43)light(color.jade,524,Y(1198),160,80,.7*(1-(t-vinePop)/.43));
@@ -439,6 +407,7 @@ export async function createRenderer(canvas) {
     for(const key of f.modules)moduleArt(f,key);
     for(let i=0;i<2;i++)bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),i===0?f.left:f.right);
     effects(f);
+    kinetics.draw(f.time,f.reducedMotion);
     silver(f);
   }
   resize(canvas.clientWidth||W,canvas.clientHeight||H,window.devicePixelRatio||1);

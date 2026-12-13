@@ -32,11 +32,14 @@ test('three different lamps across balls; repeated contacts are not a free bloom
 test('ramps charge once, bumper spends it, tower can light the whole group, no double combo',()=>{
  const s=newRun(); freshBall(s); miss(s); choose(s,'coil'); freshBall(s);
  contact(s,'ramp'); contact(s,'ramp'); assert.equal(s.charged,true);
- assert.equal(contact(s,'bumper',0)[0].type,'discharge'); assert.equal(s.lit,3);
+ const first=contact(s,'bumper',0)[0];
+ assert.equal(first.type,'discharge'); assert.equal(first.lamps,3); assert.equal(s.lit,3);
  assert.equal(s.streak,3); assert.equal(s.charged,false);
  contact(s,'coil'); assert.equal(s.lit,3);
  contact(s,'ramp'); const score=s.score;
- assert.deepEqual(contact(s,'coil').map(x=>x.type),['discharge','bloom']);
+ const last=contact(s,'coil');
+ assert.deepEqual(last.map(x=>x.type),['discharge','bloom']);
+ assert.equal(last[0].lamps,4,'do not draw arcs to previously lit lamps');
  assert.equal(s.score-score,(150+250+500)*5+3000);
  assert.equal(s.blooms,1); assert.equal(s.lit,0); assert.equal(s.streak,5);
 });

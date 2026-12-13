@@ -1,0 +1,175 @@
+// Presentation only: every cue is anchored to the playfield, never the camera.
+import { BUMPERS } from './contract.js';
+
+const TAU=2*Math.PI;
+const clamp=u=>Math.max(0,Math.min(1,u));
+const ease=u=>1-(1-clamp(u))**3;
+const envelope=u=>Math.sin(Math.PI*clamp(u));
+const gold='#ffba52', ice='#74eaff', pearl='#fff1c6';
+const duration={launch:.36,bumper:.38,flipper:.22,ramp:1.09,discharge:.62,bloom:1.65};
+const MAX_CUES=24;
+const fade=(age,start,end)=>clamp((end-age)/(end-start));
+
+export function createKinetics(c,Y,light,ramp){
+  const cues=[];
+  let sequence=0;
+  const project=([x,y])=>[x,Y(y)];
+  function line(points,col,w,alpha){
+    if(points.length<2||alpha<=0)return;
+    c.globalAlpha=clamp(alpha);
+    c.beginPath();c.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++)c.lineTo(...points[i]);
+    c.strokeStyle=col;c.lineWidth=w;c.stroke();
+  }
+  function ray(points,tint,alpha,width=3){
+    line(points,tint,width*3.8,alpha*.23);
+    line(points,tint,width*1.7,alpha*.67);
+    line(points,'#ffffee',width*.62,alpha*.93);
+    c.globalAlpha=1;
+  }
+  function ring(x,y,r,flat,a,s,col,w,alpha){
+    if(alpha<=0)return;
+    c.globalAlpha=clamp(alpha);c.beginPath();
+    c.ellipse(x,y,r,r*flat,0,a,a+s);
+    c.strokeStyle=col;c.lineWidth=w;c.stroke();c.globalAlpha=1;
+  }
+  function add(event,t){
+    const {type,x,y}=event;
+    if(!Object.hasOwn(duration,type)||!Number.isFinite(x+y))return;
+    if(cues.length>=MAX_CUES){
+      // Preserve the last big beat when the ball rattles quickly.
+      const small=cues.findIndex(q=>q.type!=='bloom');
+      if(small<0&&type!=='bloom')return;
+      cues.splice(Math.max(0,small),1);
+    }
+    const targets=BUMPERS.filter((_,i)=>(event.lamps??0)&(1<<i))
+      .sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
+    cues.push({...event,t,targets,seed:++sequence});
+  }
+  function ignition(q,age){
+    // A quick spring recoil and rising sparks give the first tap a payoff.
+    const u=age/.36, a=1-u, y=Y(q.y);
+    light(gold,q.x,y+24,61,81,a*.75);
+    ring(q.x,y+16,10+35*ease(u),.41,0,TAU,pearl,2.7,a*.92);
+    for(let i=0;i<6;i++){
+      const x=q.x+(i-2.5)*(5+ease(u)*6), py=y+10-(124+i%3*46)*u;
+      ray([[x,py+10+u*22],[x,py]],gold,a*.54,1.9);
+    }
+  }
+  function impact(q,age){
+    const p=BUMPERS[q.i], bumper=q.type==='bumper'&&p;
+    const strength=clamp(q.strength??.65);
+    const angle=bumper?Math.atan2(q.y-p.y,q.x-p.x):q.i===1?-2.3:-.85;
+    const u=age/duration[q.type], y=Y(q.y);
+    light(gold,q.x,y,58+32*strength,49,(1-u)*(.37+.36*strength));
+    for(let i=0;i<(bumper?8:5);i++){
+      const a=angle+(i%2?-1:1)*(.16+i*.133);
+      const d=(27+strength*59+i*7)*ease(u);
+      const x1=q.x+Math.cos(a)*d, y1=y+Math.sin(a)*d+21*u*u;
+      const len=(12+i%3*7)*Math.sin(Math.PI*clamp(u*1.2)) + 4;
+      line([[x1-Math.cos(a)*len,y1-Math.sin(a)*len],[x1,y1]],i%3?gold:pearl,2+i%3,.85*(1-u));
+    }
+    if(bumper){
+      const span=.65+u*1.6;
+      ring(p.x,Y(p.y),p.r+9+44*ease(u),.79,angle-span/2,span,gold,4.4*(1-u)+.8,.82*(1-u));
+    }
+    c.globalAlpha=1;
+  }
+  function charge(age){
+    // A moving head travels along the hand-registered lamp path, not a whole
+    // ramp flashing at once. A fine copper afterglow decays behind the head.
+    const head=clamp(age/.73)*(ramp.length-1);
+    for(let i=0;i<ramp.length;i++){
+      const distance=head-i;
+      const power=(distance<0?clamp(1+distance):clamp(1-distance/3.45))*fade(age,.76,1.09);
+      if(power<=0)continue;
+      const [x,y]=project(ramp[i]);
+      light(ice,x,y,50,42,power*.77);
+      if(i>0 && distance>=0){
+        ray([project(ramp[i-1]),[x,y]],ice,power,4.3);
+        ring(x,y,8+12*(1-power),.8,0,TAU,pearl,1.6,power*.55);
+      }
+    }
+  }
+  function arc(q,p,age,n){
+    // One discharge per target actually awarded; phase offsets make it read
+    // as a chain. The bolt branches are seeded rather than random each frame.
+    const t=age-.065*n;
+    if(t<0||t>.40)return;
+    const v=clamp(t/.112), dx=p.x-q.x,dy=p.y-q.y;
+    const magnitude=Math.hypot(dx,dy),nx=-dy/(magnitude||1),ny=dx/(magnitude||1);
+    const points=[];
+    for(let j=0;j<=12;j++){
+      const u=j*v/12;
+      const wiggle=Math.sin(u*Math.PI)*(
+        18*Math.sin(j*8.13+n+q.seed)+7*Math.sin(j*4.8+t*25));
+      points.push(project([q.x+dx*u+nx*wiggle,q.y+dy*u+ny*wiggle]));
+    }
+    const opacity=fade(t,.11,.38);
+    ray(points,ice,opacity,5.3);
+    for(const i of [4,8]){
+      const [x,y]=points[i],side=i===4?1:-1;
+      ray([[x,y],[x+nx*24*side,y+ny*24*side],[x+nx*41*side+dx*.06,y+ny*41*side+dy*.06]],ice,opacity*v*.43,1.8);
+    }
+    if(t>.095){
+      const [x,y]=project([p.x,p.y]), u=clamp((t-.095)/.29);
+      light(ice,x,y,107,85,(1-u)*.63);
+      ring(x,y,p.r+48*ease(u),.82,0,TAU,ice,2.7,(1-u)*.64);
+    }
+  }
+  function blossom(age){
+    for(let i=0;i<BUMPERS.length;i++){
+      const {x,y:wy,r}=BUMPERS[i],y=Y(wy);
+      const t=age-.13-i*.075;
+      if(t<0)continue;
+      const open=ease(t/.43), a=fade(t,.32,1.26);
+      light(gold,x,y,138,114,a*.56*open);
+      for(let j=0;j<5;j++){
+        // Petal-shaped reflections unfold around each flower lamp.
+        c.save();c.globalAlpha=a*open*.56;c.translate(x,y);
+        c.scale(1,.79);c.rotate(j*TAU/5-.3+open*.25);
+        c.beginPath();c.moveTo(r*.53,0);
+        c.quadraticCurveTo(r*(1+open*.33),-r*.48*open,r*(1.12+open*.43),0);
+        c.quadraticCurveTo(r*(1+open*.33),r*.48*open,r*.53,0);
+        c.strokeStyle=pearl;c.lineWidth=2.8;c.stroke();c.restore();
+        const theta=j*TAU/5-.3+open*.25;
+        const dist=r*(1.45+open*.9)+t*26;
+        const sx=x+Math.cos(theta)*dist,sy=y+Math.sin(theta)*dist*.8;
+        light(pearl,sx,sy,14,12,a*.7*open);
+        line([[sx-3,sy],[sx+3,sy]],pearl,2,a*open);
+      }
+      c.globalAlpha=1;
+    }
+    const u=(age-.38)/1.21, v=ease(u), alpha=envelope(u)*.54;
+    const x=543,y=Y(515);
+    if(alpha>0){
+      for(let i=0;i<8;i++){
+        const start=i*TAU/8+v*.35;
+        ring(x,y,115+470*v,.83,start,.29+v*.35,pearl,3,alpha);
+        ring(x,y,97+430*v,.83,start+.18,.19,gold,7,alpha*.46);
+      }
+      light('#ffc56d',x,y,272,198,alpha*.54);
+    }
+  }
+  function draw(time,reduced){
+    for(let i=cues.length-1;i>=0;i--){
+      if(time-cues[i].t>=duration[cues[i].type]||reduced)cues.splice(i,1);
+    }
+    if(!cues.length)return;
+    c.save();c.globalCompositeOperation='lighter';
+    for(const q of cues){
+      const age=time-q.t;
+      if(age<0)continue;
+      if(q.type==='launch')ignition(q,age);
+      else if(q.type==='bumper'||q.type==='flipper')impact(q,age);
+      else if(q.type==='ramp')charge(age);
+      else if(q.type==='discharge'){
+        // Source halo still appears on a spent target with no new lamps.
+        light(ice,q.x,Y(q.y),98,84,.62*fade(age,.04,.32));
+        q.targets.forEach((p,i)=>arc(q,p,age,i));
+      }else if(q.type==='bloom')blossom(age);
+    }
+    c.restore();
+  }
+  return {add,draw,reset:()=>{cues.length=0;sequence=0;}};
+}
