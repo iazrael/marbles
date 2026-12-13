@@ -1,5 +1,6 @@
 // Presentation only: every cue is anchored to the playfield, never the camera.
 import { BUMPERS } from './contract.js';
+import { boltTrace, revealTrace, filament } from './electric.js';
 
 const TAU=2*Math.PI;
 const clamp=u=>Math.max(0,Math.min(1,u));
@@ -10,7 +11,7 @@ const duration={launch:.36,bumper:.38,flipper:.22,ramp:1.09,discharge:.62,bloom:
 const MAX_CUES=24;
 const fade=(age,start,end)=>clamp((end-age)/(end-start));
 
-export function createKinetics(c,Y,light,ramp){
+export function createKinetics(c,Y,light,ramp,terminal){
   const cues=[];
   let sequence=0;
   const project=([x,y])=>[x,Y(y)];
@@ -91,30 +92,26 @@ export function createKinetics(c,Y,light,ramp){
       }
     }
   }
-  function arc(q,p,age,n){
-    // One discharge per target actually awarded; phase offsets make it read
-    // as a chain. The bolt branches are seeded rather than random each frame.
+  function arc(q,source,p,age,n){
     const t=age-.065*n;
-    if(t<0||t>.40)return;
-    const v=clamp(t/.112), dx=p.x-q.x,dy=p.y-q.y;
-    const magnitude=Math.hypot(dx,dy),nx=-dy/(magnitude||1),ny=dx/(magnitude||1);
-    const points=[];
-    for(let j=0;j<=12;j++){
-      const u=j*v/12;
-      const wiggle=Math.sin(u*Math.PI)*(
-        18*Math.sin(j*8.13+n+q.seed)+7*Math.sin(j*4.8+t*25));
-      points.push(project([q.x+dx*u+nx*wiggle,q.y+dy*u+ny*wiggle]));
+    if(t<=0||t>=.40)return;
+    const dest=project([p.x,p.y]);
+    const dx=dest[0]-source[0],dy=dest[1]-source[1],distance=Math.hypot(dx,dy);
+    const scale=Math.min(1,distance/255), handed=(q.seed+n)%2?1:-1;
+    const shape=[[.19,-16],[.35,10],[.44,-12],[.64,-1],[.83,14]];
+    const spine=boltTrace(source,dest,shape.map(([u,b])=>[u,b*scale*handed]));
+    const v=ease(t/.13), opacity=fade(t,.088,.38);
+    filament(c,revealTrace(spine,v),n===0?4.6:3.6,opacity);
+    if(n===0&&v>.67&&distance>110){
+      // A single fork shares a vertex and tapers away from the bright spine.
+      const root=spine[4], end=[root[0]+dx*.19-dy*.085*handed,root[1]+dy*.19+dx*.085*handed];
+      const fork=boltTrace(root,end,[[.43,-4*handed],[.69,3*handed]]);
+      filament(c,revealTrace(fork,(v-.67)/.33),1.45,opacity*.62);
     }
-    const opacity=fade(t,.11,.38);
-    ray(points,ice,opacity,5.3);
-    for(const i of [4,8]){
-      const [x,y]=points[i],side=i===4?1:-1;
-      ray([[x,y],[x+nx*24*side,y+ny*24*side],[x+nx*41*side+dx*.06,y+ny*41*side+dy*.06]],ice,opacity*v*.43,1.8);
-    }
-    if(t>.095){
-      const [x,y]=project([p.x,p.y]), u=clamp((t-.095)/.29);
-      light(ice,x,y,107,85,(1-u)*.63);
-      ring(x,y,p.r+48*ease(u),.82,0,TAU,ice,2.7,(1-u)*.64);
+    if(t>.10){
+      const [x,y]=dest,u=clamp((t-.10)/.28);
+      light(ice,x,y,87,70,(1-u)*.55);
+      ring(x,y,p.r+35*ease(u),.82,0,TAU,ice,2.1,(1-u)*.58);
     }
   }
   function blossom(age){
@@ -165,8 +162,9 @@ export function createKinetics(c,Y,light,ramp){
       else if(q.type==='ramp')charge(age);
       else if(q.type==='discharge'){
         // Source halo still appears on a spent target with no new lamps.
-        light(ice,q.x,Y(q.y),98,84,.62*fade(age,.04,.32));
-        q.targets.forEach((p,i)=>arc(q,p,age,i));
+        const source=q.source==='coil'&&terminal?terminal():project([q.x,q.y]);
+        light(ice,...source,66,57,.52*fade(age,.04,.32));
+        q.targets.forEach((p,i)=>arc(q,source,p,age,i));
       }else if(q.type==='bloom')blossom(age);
     }
     c.restore();

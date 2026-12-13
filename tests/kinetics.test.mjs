@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { boltTrace, revealTrace, coilCorona, coilPin, coilWidth } from '../src/electric.js';
 import { createKinetics } from '../src/kinetics.js';
 import { BUMPERS,SOCKETS } from '../src/contract.js';
 
-function recorder(){
+function recorder(terminal){
   let depth=0, ink=[];
   const c=new Proxy({save(){depth++},restore(){depth--}},{
     get(target,key){return target[key]??((...a)=>{ink.push([key,...a]);});}
   });
-  const k=createKinetics(c,y=>y+40,(...a)=>ink.push(['glow',...a]),[[20,250],[80,200],[100,170],[200,130]]);
+  const k=createKinetics(c,y=>y+40,(...a)=>ink.push(['glow',...a]),[[20,250],[80,200],[100,170],[200,130]],terminal);
   function draw(t,reduced=false){
     ink=[];k.draw(t,reduced);assert.equal(depth,0);
     for(const [, ...args] of ink){
@@ -47,4 +48,29 @@ test('crowded contact frames are capped without dropping an ongoing bloom',()=>{
   const strokes=k.draw(.5);
   assert.ok(strokes.some(([cmd])=>cmd==='quadraticCurveTo'));
   assert.ok(strokes.length<1200);
+});
+
+test('coil discharges from its metal crown, with a stable spine and one fork',()=>{
+  const terminal=[801,320], k=recorder(()=>terminal);
+  k.add({type:'discharge',...SOCKETS.coil,source:'coil',lamps:0b100},0);
+  const strokes=t=>k.draw(t).filter(([op])=>op==='moveTo'||op==='lineTo');
+  const stable=strokes(.14);
+  assert.deepEqual(stable[0],['moveTo',...terminal]);
+  assert.ok(stable.some(([op,x,y])=>op==='lineTo'&&x===BUMPERS[2].x&&y===BUMPERS[2].y+40));
+  assert.deepEqual(stable,strokes(.19),'a decaying pulse should not wiggle');
+  assert.equal(stable.filter(([op])=>op==='moveTo').length,2);
+});
+test('filament head traces fixed segments; resting corona touches both metal pins',()=>{
+  const start=[0,0],target=[10,0], traced=boltTrace(start,target,[[.5,3]]);
+  assert.deepEqual(revealTrace(traced,.5),[start,[5,3]]);
+  assert.deepEqual(revealTrace(traced,1),traced);
+  const points=[];
+  const c={save(){},restore(){},beginPath(){},stroke(){},moveTo(...a){points.push(a);},lineTo(...a){points.push(a);}};
+  const height=coilWidth*456/370;
+  coilCorona(c,()=>{},coilWidth,height,.19,false);
+  assert.deepEqual(points[0],coilPin('upper',coilWidth,height));
+  assert.deepEqual(points.at(-1),coilPin('lower',coilWidth,height));
+  const len=points.length;
+  coilCorona(c,()=>{},coilWidth,height,1,false);
+  assert.equal(points.length,len,'resting arc leaves quiet gaps');
 });

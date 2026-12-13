@@ -3,6 +3,7 @@
 // table texture. The pinball is always composited last for legibility.
 import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH } from './contract.js';
 import { createKinetics } from './kinetics.js';
+import { coilWidth, coilPin, coilCorona } from './electric.js';
 
 const TAU=Math.PI*2;
 const clamp=(a,lo=0,hi=1)=>Math.max(lo,Math.min(hi,a));
@@ -112,7 +113,12 @@ export async function createRenderer(canvas) {
   let scale=1,extra=0,previousX=0,previousY=0,haveBall=false;
   const Y=y=>y+extra*weight(y);
   const particles=[],flashes=[],trail=[];
-  const kinetics=createKinetics(c,Y,light,rampDots);
+  const coilHeight=coilWidth*images.coil.height/images.coil.width;
+  const terminal=()=>{
+    const [x,y]=coilPin('crown',coilWidth,coilHeight);
+    return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
+  };
+  const kinetics=createKinetics(c,Y,light,rampDots,terminal);
   let grown={}, hits=[-100,-100,-100], surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
@@ -246,7 +252,7 @@ export async function createRenderer(canvas) {
     const sz=1-(1-grow)**3+Math.sin(grow*Math.PI)*.05;
     if(sz<.001)return;
     const coil=key==='coil',mag=key==='magnet';
-    const half=coil?152:mag?100:123;
+    const half=coil?coilWidth/2:mag?100:123;
     const width=half*2, height=images[key].height*width/images[key].width;
     const hit=clamp(1-(f.time-(coil?coilHit:magHit))/.29);
     const t=f.reducedMotion?0:f.time;
@@ -264,12 +270,10 @@ export async function createRenderer(canvas) {
     if(coil){
       light(color.ice,0,-dy+height*.36,41,102,.34+hit*.42+.08*Math.sin(t*3.8));
       light(color.gold,-4,-dy+height*.886,42,42,.35);
-      const hot=f.charged?1:.4;
-      light(color.ice,0,-dy+22,61,48,hot*(.54+Math.sin(t*6)*.1));
-      if(!f.reducedMotion&&(f.charged||Math.sin(t*3.2)>.65)){
-        const s=t*16;
-        path(c,[[0,-dy+22],[12,-dy+14],[28,-dy+18*Math.sin(s)],[31,-dy+2],[54,-dy-6+Math.cos(s)*8]],'#8aefff',2.4);
-      }
+      const [tx,ty]=coilPin('crown',width,height);
+      const glow=(f.charged?.38:.14)+hit*.22;
+      light(color.ice,tx,ty,29,24,glow);
+      if(!f.reducedMotion)coilCorona(c,light,width,height,t,f.charged);
     } else if(mag){
       light(color.lavender,0,-height*.28,62,52,.35+hit*.5+.13*Math.sin(t*3));
       const u=(t*.65)%1;

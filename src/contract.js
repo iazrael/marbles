@@ -43,7 +43,7 @@ B: src/render.js -> export async function createRenderer(canvas)
    charged:boolean, lit:number, blooms:number, reducedMotion:boolean // lit=三位 bitmask 第 i 位对应花钮 i
  }
  B 还收到 C 产生的事件（同 Event 并可附 module/points）：
- 'launch' | 'grow' (module:'coil'|'magnet'|'vine',x,y) | 'discharge' (lamps: 本次新点亮的花灯 bitmask) | 'bloom'
+ 'launch' | 'grow' (module:'coil'|'magnet'|'vine',x,y) | 'discharge' (lamps: 本次新点亮的花灯 bitmask, source: 命中的机关) | 'bloom'
  | 'save' (开球保护) | 'reset' (整局重置时清粒子)。所有事件均有 x,y。
  B 只画球台/机关/球/挡板/发射器/场景光影/局内特效。HUD、控件、提示、数字计分、声音全归 C。
 C: index.html / style.css / src/main.js / src/rules.js / src/audio.js。唯一持有循环与局状态。

@@ -112,7 +112,7 @@ export function applyHit(s, e) {
     s.discharges++;
     base+=500;
     // Send only the new lamp bits to the effect; never imply an ignored hit.
-    out.push({type:'discharge',x:e.x,y:e.y,lamps:s.lit&~before});
+    out.push({type:'discharge',x:e.x,y:e.y,lamps:s.lit&~before,source:e.type});
   }
   s.score+=base*s.streak;
   if (s.lit===7) {
