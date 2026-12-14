@@ -1,3 +1,4 @@
+import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
 // and individual pieces. No scoreboard, moving part or glowing lamp lives in the
 // table texture. The pinball is always composited last for legibility.
@@ -63,7 +64,7 @@ function softSprite(tint){
 const rampDots=[[243,700],[182,662],[119,604],[96,525],[111,462],[152,401],[236,356],[285,314],[298,273],[295,224],[326,194],[415,164],[540,151],[632,153],[687,170],[712,193]];
 const metal=['#271b11','#be7e3b','#ffe9aa','#805123','#311f14','#aa7f42','#ffdb95','#42250d'];
 const pearlescent=['#836743','#efdcba','#fff8e6','#e8d2b5','#ddccb6','#a57844'];
-function bat(c,spec,angle,y,lit){
+function bat(c,spec,angle,y,lit,hint){
   const flip=spec.x>W/2, len=spec.len;
   // A depth stack parallel to the table normal, not to the rotating bat.
   function outline(inset) {
@@ -89,6 +90,20 @@ function bat(c,spec,angle,y,lit){
   glint.addColorStop(.16,'#fff0');glint.addColorStop(.48,'#ffebdf80');glint.addColorStop(.9,'#fffded2e');
   c.fillStyle=glint;c.fillRect(0,-32,len+32,64);
   if(lit){c.fillStyle='#ffd46145';c.fillRect(0,-32,len+32,64);}
+  if(hint&&flip){
+    // Inlaid brass on ivory. Stay inside the existing face clip and below
+    // the silver ball. A solid highlight, never a pulsing predicted path.
+    for(const [id,[start,end]] of Object.entries(marks)){
+      const x=start*len,w=(end-start)*len,active=hint.band===id;
+      c.fillStyle=active?'#894413':'#a46b3a';
+      c.fillRect(x,-25,w,50);
+      c.fillStyle=active?'#ffec8e':'#e1b677';
+      c.fillRect(x+3,-25,w-6,50);
+      if(id==='ramp'){
+        for(let n=1;n<4;n++)path(c,[[x+w*n/4-3,9],[x+w*n/4+3,-9]],active?'#bd721c':'#a46b3a',3);
+      }
+    }
+  }
   c.restore();
   oval(c,0,0,30,27,stops(c.createLinearGradient(-22,-9,22,9),metal),'#342616',2);
   oval(c,0,0,22,20,'#64411d','#f5d79b',2);
@@ -409,7 +424,7 @@ export async function createRenderer(canvas) {
     lights(f);
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
-    for(let i=0;i<2;i++)bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),i===0?f.left:f.right);
+    for(let i=0;i<2;i++)bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),i===0?f.left:f.right,f.hint);
     effects(f);
     kinetics.draw(f.time,f.reducedMotion);
     silver(f);

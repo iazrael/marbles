@@ -63,10 +63,11 @@ const rampPath = track([
   [712,193],[733,250],
 ]);
 
-export function createPhysics() {
+export function createPhysics({observe=false}={}) {
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
+  const flips=[],struck=[false,false];
   const quietUntil = Object.create(null);
   let path, travel, speed, release, nextNode, entryX, entryY;
   let time, slowX, slowY, slowAt, vineUsed, magnetUntil, assistedAt;
@@ -76,6 +77,7 @@ export function createPhysics() {
   function park() {
     Object.assign(ball,{x:LAUNCH.x,y:LAUNCH.y,vx:0,vy:0,mode:'ready',progress:0});
     for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
+    flips.length=0;struck.fill(false);
     time=magnetUntil=0; vineUsed=false; assistedAt=-10;
     for (const key in quietUntil) delete quietUntil[key];
     resetDwell();
@@ -129,6 +131,7 @@ export function createPhysics() {
     for (let i=0; i<2; i++) {
       const {up,rest}=FLIPPERS[i];
       const pressed = i===0 ? input.left : input.right;
+      if(observe&&!pressed)struck[i]=false;
       const target=pressed?up:rest, prev=angles[i];
       // 94 ms solenoid rise, 107 ms spring return. A short tap can reverse
       // mid-swing; no cooldown or repeat impulse while the button stays down.
@@ -180,6 +183,11 @@ export function createPhysics() {
     const friction=live ? Math.sign(omega[i])*0.23*impulse*(s/f.len)
       : clamp(slip*0.055,-0.22*close,0.22*close);
     ball.vx+=nx*impulse+ny*friction; ball.vy+=ny*impulse-nx*friction;
+    // The independent strike channel never changes the original sound event.
+    if(observe&&!struck[i]&&live&&close>160&&omega[i]*(f.up-f.rest)>0&&ny<0){
+      struck[i]=true;
+      flips.push({type:'active_flip',slot:events.length,i,position:s/f.len});
+    }
     if (close>160) emit('flipper',close/2200,i,0.085);
   }
 
@@ -286,6 +294,7 @@ export function createPhysics() {
   }
 
   function step(seconds=STEP,input=idleInput) {
+    flips.length=0;
     events=[];
     if (!(seconds>0) || !Number.isFinite(seconds) || ball.mode==='drained') return events;
     hasCoil=!!input.modules?.includes('coil');
@@ -306,5 +315,5 @@ export function createPhysics() {
   }
 
   park();
-  return { state, park, launch, step };
+  return { state, park, launch, step, flips };
 }

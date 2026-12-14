@@ -1,0 +1,62 @@
+// Fixed-step *effective* input, after single-hand mapping and pulse latching.
+// An interval [a,b) starts at zero-based tick a and ends before b. No RNG,
+// clock, state patching or synthesized contacts. The driver also accepts the
+// historical solver/rules pair for independent differential tests.
+import { STEP } from '../src/contract.js';
+import { createPhysics } from '../src/physics.js';
+import * as rules from '../src/rules.js';
+import { createGuide } from '../src/aim.js';
+import { createObserver } from '../src/observe.js';
+
+function pressed(ranges,step){
+  return ranges?.some(([start,end])=>step>=start&&step<end)??false;
+}
+
+export function replay({launches,choices=[]}, {
+  aim=false,observe=false,physics=createPhysics,logic=rules,onStep
+}={}){
+  const p=physics({observe}),game=logic.newRun(),events=[];
+  const meter=observe?createObserver(aim?'B':'A'):null;
+  const guide=aim?createGuide():null;
+  for(const [index,shot] of launches.entries()){
+    const {power,left,right,ready=1}=shot;
+    const launch=index+1;
+    const record=(step,event)=>events.push({launch,ball:game.number,step,...event});
+    if(game.phase==='over')break;
+    if(game.phase==='choice'){
+      const grow=logic.choose(game,choices[game.number-1]);
+      if(!grow)throw Error('Invalid growth at launch '+launch);
+      record(-1,grow);
+    }
+    if(!Number.isFinite(power)||power<0||power>1||!Number.isSafeInteger(ready)||ready<0)
+      throw Error('Invalid launch '+launch);
+    p.park();
+    // Optional negative ticks describe pads held before the ball is released.
+    const input=step=>({power:step<0?power:0,modules:game.modules,shield:game.shield&&!game.saver,
+      left:pressed(left,step),right:pressed(right,step)});
+    for(let n=-ready;n<0;n++)p.step(STEP,input(n));
+    record(-1,logic.fire(game));
+    p.launch(power);
+    meter?.launch(game.number);
+    for(let n=0;game.phase==='playing';n++){
+      if(n>=120/STEP)throw Error('No drain at launch '+launch+' within 120 s');
+      const controls=input(n);
+      const contacts=p.step(STEP,controls);
+      logic.tick(game,STEP,p.state.ball.mode);
+      meter?.step(contacts,p.flips);
+      const hint=guide?.step(p.state,controls);
+      for(const e of contacts){
+        const gain=game.score;
+        const extras=logic.applyHit(game,e);
+        record(n,{...e,points:game.score-gain});
+        for(const extra of extras){
+          meter?.bonus(extra);
+          record(n,extra);
+        }
+      }
+      onStep?.({launch,step:n,hint,state:p.state,flips:p.flips,contacts});
+    }
+    guide?.clear();
+  }
+  return {game,events,stats:meter?.snapshot()};
+}

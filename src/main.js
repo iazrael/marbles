@@ -1,6 +1,8 @@
 import { STEP } from './contract.js';
 import { PARTS, newRun, choose, fire, tick, applyHit, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
+import { createGuide } from './aim.js';
+import { createObserver } from './observe.js';
 import { createSound } from './audio.js';
 
 const $=id=>document.getElementById(id);
@@ -15,7 +17,11 @@ const best=Number(stored('best',0));
 let record=Number.isSafeInteger(best)&&best>=0 ? best:0;
 let oneHand=stored('oneHand','0')==='1';
 const audio=createSound(stored('muted','0')==='1');
-const p=createPhysics();
+const params=new URLSearchParams(location.search);
+const aim=params.get('aim')==='1', observe=params.get('observe')==='1';
+const p=createPhysics({observe});
+const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
+let meter=newMeter(), guide=aim?createGuide():null, hint=null;
 let run=newRun(), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
@@ -82,6 +88,7 @@ function startCharge(id){
 function getPower(){return Math.max(0,Math.min(1,(performance.now()-chargeStart)/960));}
 function launchBall(force){
   const e=fire(run); if(!e)return;
+  meter?.launch(run.number);
   p.launch(force);setCharge(false);activeTime=0;
   post(e);silence();hud();
 }
@@ -175,8 +182,27 @@ function closeSheet(){
   veil.hidden=true;table.inert=false;content.replaceChildren();
   clearInput();prev=0;residual=0;hud();
 }
+function addExport(){
+  if(!meter)return;
+  const button=document.createElement('button');
+  button.className='dim';button.id='exportStats';button.textContent='导出本局命中 · JSON';
+  button.onclick=()=>{
+    const data={...meter.snapshot(),score:run.score,phase:run.phase,modules:run.modules};
+    const file=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(file);link.download='greenhouse-'+data.variant+'.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+  content.append(button);
+}
 function pauseGame(){
   if(!running || !gameOn()) return;
+  if(guide){
+    hint=guide.clear();
+    // Pause normally freezes the last canvas; erase any residual engravings.
+    draw(0);
+  }
   previousPhase=run.phase; run.phase='paused'; audio.pause(true);
   openSheet('已暂停',
     '<button id="continue" class="metal">继续游戏</button>'+
@@ -184,6 +210,7 @@ function pauseGame(){
     '<p id="handTip" class="tip"></p>'+
     '<p class="tip">打亮三盏花灯，让温室盛放。<br>左坡充电，下一次撞灯可多亮一盏。</p>'+
     '<button id="restart" class="dim">重新开始</button>');
+  addExport();
   updateModes();
   $('continue').onclick=resume;
   $('hand').onclick=()=>{oneHand=!oneHand;write('oneHand',oneHand?1:0);updateModes();};
@@ -203,6 +230,7 @@ function resume(){
 }
 pause.onclick=pauseGame;
 function reset(){
+  meter=newMeter();guide=aim?createGuide():null;hint=null;
   run=newRun();p.park();activeTime=0;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
@@ -238,6 +266,7 @@ function finish(){
     '<div class="result"><b>'+digits(run.score)+'</b><p>'+stats+' · 最高连击 ×'+run.bestStreak+
     '</p><p>'+(isNew?'新纪录':'最佳')+' · '+digits(record)+'</p></div><p class="tip">'+tip+'</p>'+
     '<button class="metal" id="again">再来一局</button>',run.blooms?'雨后温室 · 通关':'雨后温室 · 本局结束');
+  addExport();
   $('again').onclick=reset;
 }
 function onBlur(){
@@ -274,7 +303,8 @@ function hud(){
     const protect=run.protection>0||run.exitingLauncher&&run.saver;
     put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:'雨后温室');
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
-    put('coach',!didUseBoard||activeTime<4.5?next:charged?'瞄准发光目标':run.modules.includes('magnet')?'右下磁花可把球送上坡':'右板瞄准左坡，可充电');
+    put('coach',hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板滚动，早拍打灯，晚拍上坡'
+      :!didUseBoard||activeTime<4.5?next:charged?'瞄准发光目标':run.modules.includes('magnet')?'右下磁花可把球送上坡':'右板瞄准左坡，可充电');
   }
   if(feedbackUntil&&time>feedbackUntil)silence();
 }
@@ -285,18 +315,23 @@ function step(){
   if(impulse.right)impulse.right--;
   const contacts=p.step(STEP,input);
   tick(run,STEP,p.state.ball.mode);
-  if(run.phase==='playing')activeTime+=STEP;
+  if(run.phase==='playing'){
+    activeTime+=STEP;
+    meter?.step(contacts,p.flips);
+    if(guide)hint=guide.step(p.state,input);
+  }
   for(const e of contacts){
     const gain=run.score;
     const extras=applyHit(run,e);
     post({...e,points:run.score-gain});
-    for(const additional of extras)post(additional);
+    for(const additional of extras){meter?.bonus(additional);post(additional);}
     if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',1.35,4,'bright');
     else if(extras.some(ev=>ev.type==='discharge'))show('连锁点灯',.92,3,'spark');
     else if(e.type==='ramp')show('琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show('藤蔓救球',1,2);
     else if(e.type==='magnet')show('磁花回弹',.72,1);
     if(e.type==='drain'){
+      if(guide)hint=guide.clear();
       if(run.phase==='ready'){
         clearInput();p.park();show('开球保护 · 原球重发',1.4,4);
       } else if(run.phase==='choice') offer();
@@ -307,7 +342,7 @@ function step(){
 }
 function draw(dt){
   renderer.render({
-    time,dt,phase:run.phase,ball:p.state.ball,angles:p.state.angles,...held,power,
+    time,dt,hint,phase:run.phase,ball:p.state.ball,angles:p.state.angles,...held,power,
     // The physical vine stays visible while launch protection takes precedence.
     modules:run.modules,shield:run.shield,charged:run.charged,
     lit:run.bloomTime>0?7:run.lit,blooms:run.blooms,reducedMotion:lowMotion.matches
