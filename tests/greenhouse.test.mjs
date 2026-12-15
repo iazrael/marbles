@@ -74,7 +74,7 @@ test('vine grants a controllable right cradle, not a free lamp, discharge or sec
   }
 });
 
-test('press edge, not flipper-rest or contact time, decides heart eligibility',()=>{
+test('actual powered contact after opening counts even if the button edge was earlier',()=>{
   const late=both(554,634,651);
   late.right[2][1]=646; // both flippers share the one-handed input
   const won=run(late,{observe:true});
@@ -83,7 +83,8 @@ test('press edge, not flipper-rest or contact time, decides heart eligibility',(
   const early=run(both(557,639),{observe:true});
   assert.equal(early.events.find(e=>e.type==='open')?.step,604);
   assert.equal(early.stats.shots.at(-1).tick,648); // after opening, but pressed before
-  assert.equal(count(early,'heart'),0);
+  assert.equal(early.events.find(e=>e.type==='heart')?.step,667);
+  assert.equal(count(run(both(557,634)),'heart'),0);
 });
 
 test('a genuinely direct strike grazing the outer weak field still scores',()=>{
@@ -182,12 +183,12 @@ test('heart circumference coincides with ball-centre sensing circle throughout p
   }
 });
 
-function approachFrom(angle,{armed=true,interrupt=false,inside=false}={}){
+function approachFrom(angle,{armed=true,interrupt=false,inside=false,openAtStrike=true}={}){
   const p=createPhysics({polish:true});
   p.launch(0);
   let strike=false;
   for(let t=-184;t<65;t++){
-    p.step(STEP,{left:armed&&t>=51&&t<55,heart:true});
+    p.step(STEP,{left:armed&&t>=51&&t<55,heart:openAtStrike});
     if(p.flips.length){strike=true;break;}
   }
   assert.equal(strike,armed);
@@ -208,6 +209,7 @@ test('a real post-open strike arms entry from every angle, including from above'
 test('entry needs a fresh strike after opening, never a passive pass or exit',()=>{
   for(const angle of [0,Math.PI*1.5,Math.PI*.5]){
     assert.equal(approachFrom(angle,{armed:false}),0);
+    assert.equal(approachFrom(angle,{openAtStrike:false}),0);
     assert.equal(approachFrom(angle,{interrupt:true}),0);
     assert.equal(approachFrom(angle,{inside:true}),0);
   }

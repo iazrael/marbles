@@ -208,7 +208,8 @@ export function createPhysics({observe=false,polish=false}={}) {
         // genuine hit may arm this shot; later impulses cannot renew it.
         lipReady=hasMagnet;
         direct=aperture && armed[i] && ball.vy<0 ? i : -1;
-        if(aperture&&armed[i])heartArmed=true;
+        // Score eligibility follows actual contact, not the earlier button edge.
+        if(aperture)heartArmed=true;
       }
       struck[i]=true;
       flips.push({type:'active_flip',slot:events.length,i,position:s/f.len});
