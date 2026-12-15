@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { replay } from '../scripts/replay.mjs';
 import { createPhysics } from '../src/physics.js';
 import { BUMPERS, STEP, R, SOCKETS, HEART, RAMP } from '../src/contract.js';
-import { applyHit, canHitHeart, fire, lampCount, lampMask, leafCount, newRun, tick } from '../src/rules.js';
+import { applyHit, canHitHeart, fire, lampCount, lampMask, leafCount, newRun, scoringOrder, tick } from '../src/rules.js';
 import { projectY } from '../src/render.js';
 
 const both=[[0,500],[554,572],[684,702]];
@@ -45,50 +45,78 @@ test('all four seeded racks support a second heart with real one-hand input',()=
   assert.equal(seen.size,4);
 });
 
-test('one real ball reaches the cap and reshuffles five; later launches keep all five',()=>{
-  const options={...settings,layoutSeed:1400};
-  const single=left=>({power:0,left,right:left});
-  const firstFour=[...both,[870,886],[1162,1178],[1527,1543],[1746,1762],[2038,2054],[2257,2273],[2622,2638]];
-  const five=[...firstFour,[2781,2797],[2802,2818],[3054,3070],[3075,3091],[3138,3154],[3159,3175],[3411,3427],[3432,3448]];
-  const {events}=replay({launches:[single(five)]},options);
-  assert.deepEqual(events.filter(e=>e.type==='heart').map(e=>e.step),[706,1183,1694,2644,3456]);
-  assert.deepEqual(events.filter(e=>e.type==='bloom').map(e=>e.lampCount),[3,4,4,5,5]);
-  // On the fourth goal the old rack is still live while the fifth
-  // post rises. A real hit seven ticks later must not pass through it.
-  assert.ok(events.some(e=>e.step===2651&&e.type==='bumper'&&e.i<4));
-  const next=Array.from({length:66},(_,i)=>[156+26*i,172+26*i]);
-  const result=replay({launches:[single(firstFour),single(next)],choices:['coil']},options);
-  assert.deepEqual(result.events.filter(e=>e.type==='bloom'&&e.launch===2).map(e=>[e.step,e.lampCount]),[[859,5],[1813,5]]);
-  assert.equal(result.events.filter(e=>e.type==='rail_exit').length,1);
+test('the second real heart raises a fourth lamp without moving the other three',()=>{
+  const holds=[...both,[837,855],[1086,1104]];
+  const seen=[];
+  const {events}=replay({launches:[{power:0,left:holds,right:holds}]},{
+    ...settings,layoutSeed:1400,onStep({state:{pillars:{layout,posts,motion}}}){
+      if(!motion&&seen.at(-1)?.posts!==posts)seen.push({layout,posts});
+    }
+  });
+  assert.deepEqual(events.filter(e=>e.type==='heart').map(e=>e.step),[706,1127]);
+  assert.deepEqual(events.filter(e=>e.type==='rail_exit').map(e=>e.step),[797]);
+  assert.deepEqual(seen.map(s=>s.posts.length),[3,3,4]);
+  assert.equal(seen[2].layout,seen[1].layout);
+  assert.deepEqual(seen[2].posts.slice(0,3),seen[1].posts);
 });
 
-test('each new lamp must light; only goals 2 and 4 add one, never move existing posts',()=>{
-  const s=newRun(settings),{pillars}=createPhysics(settings);
+test('settled 3–5 post racks have real collisions; an active heart grows and then reshuffles at five',()=>{
+  const s=newRun(settings),p=createPhysics(settings),{pillars}=p;
+  function advance(input={}){
+    const contacts=p.step(STEP,{heart:canHitHeart(s),...input});
+    tick(s,STEP,p.state.ball.mode);
+    for(const e of scoringOrder(s,contacts,p.flips)){
+      for(const bonus of applyHit(s,e))pillars.onEvent(bonus);
+    }
+    return contacts;
+  }
+  function feed(x,y,vx,vy){
+    // Isolate the next contact from chaotic bounces earlier in a rally.
+    // Use real solver steps and flipper input, not synthetic score events.
+    p.park();
+    Object.assign(p.state.ball,{mode:'free',x,y,vx,vy});
+  }
   fire(s);
   for(const total of [3,4,4,5,5,5]){
     const {posts:before,layout}=pillars.state;
     assert.equal(lampCount(s),before.length);
     assert.deepEqual(applyHit(s,{type:'bumper',i:before.length}),[]);
     assert.equal(s.lit,0);
-    for(const {i} of before){
+    for(const {i,x,y,r} of before){
       assert.equal(canHitHeart(s),false);
-      const extras=applyHit(s,{type:'bumper',i});
-      assert.deepEqual(extras.map(e=>e.type),i===before.length-1?['open']:[]);
-      for(const e of extras)pillars.onEvent(e);
+      feed(x,y+r+R+4,0,-900);
+      const hit=advance().find(e=>e.type==='bumper');
+      assert.equal(hit?.i,i);
+      assert.equal(hit.post,before[i]);
       assert.equal(pillars.state.posts,before);
       assert.equal(leafCount(s.lit),i+1);
     }
-    assert.deepEqual(applyHit(s,{type:'heart'}),[]);
+    assert.ok(s.opening>0);
+    assert.equal(canHitHeart(s),false);
     tick(s,HEART.opening,'free');
     assert.equal(canHitHeart(s),true);
-    const [goal]=applyHit(s,{type:'heart'});
-    pillars.onEvent(goal);
+    // Incoming left-board ball from the standalone drill's broad success window.
+    feed(415.5,1059.2,-732.3,307);
+    let entered=false,struck=false;
+    for(let t=0;t<36&&!entered;t++){
+      entered=advance({left:t<4,right:t<4}).some(e=>e.type==='heart');
+      struck||=p.flips.some(e=>e.type==='active_flip');
+    }
+    assert.ok(struck&&entered);
+    assert.equal(p.state.ball.mode,'free');
     assert.equal(s.lit,0);
     assert.equal(lampCount(s),total);
     assert.equal(lampMask(s),(1<<total)-1);
     const adding=total>before.length;
     assert.equal(pillars.state.posts.length,adding?before.length:0);
-    pillars.advance(1,{mode:'ready'});
+    if(adding){
+      const {i,x,y,r}=before[0];
+      feed(x,y+r+R+4,0,-900);
+      assert.equal(p.step(STEP).find(e=>e.type==='bumper')?.i,i,'old lamp remains physical while the new one rises');
+    }
+    p.park();
+    for(let t=0;pillars.state.motion&&t<60;t++)advance();
+    assert.equal(pillars.state.motion,null);
     const {posts}=pillars.state;
     assert.deepEqual(posts.map(p=>p.i),Array.from({length:total},(_,i)=>i));
     if(adding){
@@ -99,6 +127,7 @@ test('each new lamp must light; only goals 2 and 4 add one, never move existing 
       for(const p of posts)assert.ok(!before.some(b=>b.x===p.x&&b.y===p.y));
     }
   }
+  assert.equal(s.blooms,6);
   assert.equal(lampCount(newRun(settings)),3);
 });
 
