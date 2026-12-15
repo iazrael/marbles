@@ -29,7 +29,11 @@ button:active{filter:brightness(1.18)}
 header{position:absolute;inset:0 0 auto;z-index:2;padding:calc(var(--safeTop) + 3px) 3.5% 0;pointer-events:none}
 #meters{display:flex;align-items:center;gap:3.5%;height:clamp(44px,calc(var(--w)*.128),60px)}
 #plaque{background:var(--metal);position:relative;clip-path:var(--cut);padding:1.5px;min-width:35%;line-height:1}
-#score{display:block;min-width:4.9em;text-align:center;font:500 clamp(17px,calc(var(--w)*.055),28px)/1.55 var(--digits);letter-spacing:.055em;padding:0 .32em;color:#f5dbab;font-variant-numeric:tabular-nums;background:linear-gradient(#132621,#101a17);box-shadow:inset 0 3px 13px #000c,inset 0 -2px 0 #9e682843;clip-path:var(--cut);text-shadow:0 0 10px #ffbf5a50;white-space:nowrap}
+#score,#practiceTitle{display:block;min-width:4.9em;text-align:center;font:500 clamp(17px,calc(var(--w)*.055),28px)/1.55 var(--digits);letter-spacing:.055em;padding:0 .32em;color:#f5dbab;font-variant-numeric:tabular-nums;background:linear-gradient(#132621,#101a17);box-shadow:inset 0 3px 13px #000c,inset 0 -2px 0 #9e682843;clip-path:var(--cut);text-shadow:0 0 10px #ffbf5a50;white-space:nowrap}
+#stage:not([data-drill]) :is(#practiceBadge,#practiceTitle),#stage[data-drill] :is(#score,#balls,#buildMode){display:none}
+#practiceTitle{font-family:var(--serif);font-weight:600;letter-spacing:.1em}
+#practiceBadge{font:600 clamp(12px,calc(var(--w)*.035),16px) var(--serif);color:var(--cyan);white-space:nowrap}
+#stage[data-drill] #buildVersion{line-height:2.5}
 #balls{display:flex;gap:6px;align-items:center}
 #balls i{display:block;width:clamp(13px,calc(var(--w)*.042),19px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 43% 43%,#fff 0 21%,#d4ffff 34%,#3be6ef 48%,#0e797f 60%,#261910 65%);box-shadow:0 0 0 1px #311908,0 0 0 2px #c5965b,0 0 8px 2px #36f5ff55}
 #balls i.spent{background:radial-gradient(circle at center bottom,#1c302a,#08110f 63%);box-shadow:0 0 0 1px #382313,0 0 0 2px #815f3f,inset 0 3px 6px #0009}

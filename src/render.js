@@ -423,6 +423,29 @@ export async function createRenderer(canvas,{polish=false}={}) {
     oval(c,x,y,R,R,null,charged?'#76fbff':'#f9f4d9cd',charged?2.9:1.5);
     c.restore();
   }
+  function practiceMarks({drill,ball}){
+    c.save();
+    if(drill.result){
+      // Retain measured samples, mapped with the live table. No extrapolation.
+      const trace=drill.trace.map(([x,y])=>[x,Y(y)]);
+      trace.push([ball.x,Y(ball.y)]);
+      path(c,trace,'#1d170fcc',10);
+      path(c,trace,'#ffe2a8',4);
+      for(let i=trace.length-5;i>=0;i-=5)oval(c,...trace[i],5,5,'#fff3c8','#784627',2);
+    }else if(drill.acceptsPad||drill.preview){
+      // Two small copper notches straddle the incoming path at the centre
+      // seam. The cue is static: no predicted line or simulated timing.
+      const x=W/2, y=Y(1026);
+      for(const sign of [-1,1]){
+        const tip=y+sign*37, base=tip+sign*18;
+        path(c,[[x-14,base],[x,tip],[x+14,base]],'#352114',6,'#ffd280');
+        path(c,[[x-10,base],[x,tip+sign*4],[x+10,base]],'#fff3bf',3);
+      }
+      const f=FLIPPERS[0];
+      light('#ffbc49',f.x+f.len*.74,Y(f.y)+54,143,60,.55);
+    }
+    c.restore();
+  }
   function render(f,events=[]){
     ingest(f,events);
     c.setTransform(1,0,0,1,0,0);
@@ -437,9 +460,10 @@ export async function createRenderer(canvas,{polish=false}={}) {
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
     for(let i=0;i<2;i++)bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),i===0?f.left:f.right,f.hint);
+    if(f.drill&&!f.drill.result?.success)practiceMarks(f);
     effects(f);
     kinetics.draw(f.time,f.reducedMotion);
-    silver(f);
+    if(!f.drill?.result?.success)silver(f);
   }
   resize(canvas.clientWidth||W,canvas.clientHeight||H,window.devicePixelRatio||1);
   return {resize,render};

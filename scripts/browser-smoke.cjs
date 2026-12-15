@@ -1,7 +1,7 @@
 // Optional visual regression run. Serve dist on localhost first; see README.
 // This script controls the frame and plunger clocks, never the game state.
 const assert=require('node:assert/strict');
-const {mkdirSync}=require('node:fs');
+const {mkdirSync,readFileSync}=require('node:fs');
 const {chromium}=require('playwright-core');
 const port=Number(process.env.PORT||8080);
 assert.ok(Number.isInteger(port)&&port>0&&port<=65535);
@@ -61,6 +61,54 @@ async function check(browser,width,height,reduce){
     await advance(15);
     assert.equal(await phase(),'ready');
   }
+  async function lastShot(){
+    const result=await text('content');
+    const storage=()=>page.evaluate(()=>JSON.stringify(localStorage));
+    const original=await storage();
+    async function exported(){
+      const downloaded=page.waitForEvent('download');
+      await tap('#exportStats');
+      const file=await downloaded;
+      return JSON.parse(readFileSync(await file.path(),'utf8'));
+    }
+    const before=await exported();
+    assert.equal(before.score,11350);
+    assert.ok(await page.locator('#lastShot').isVisible());
+    await tap('#lastShot');await advance(1);
+    assert.equal(await phase(),'playing');
+    assert.equal(await page.locator('#score').isVisible(),false);
+    await shot('last-shot');
+    // No input: a missed attempt, never a demo that plays for us.
+    await advance(240);await page.waitForTimeout(350);
+    assert.match(await text('content'),/没接到/);
+    await shot('last-miss');
+    await tap('#retryShot');await advance(1);await advance(48+52);
+    await tap('#right'); // one hand, real 4-tick minimum pulse
+    await advance(53);
+    assert.match(await text('goal'),/盛放/);
+    assert.equal(await phase(),'playing');
+    await shot('last-bloom');
+    await advance(210);await page.waitForTimeout(350);
+    assert.equal(await text('retryShot'),'再练一球');
+    assert.equal(await text('heading'),'温室盛放');
+    await shot('last-success');
+    await tap('#retryShot');await advance(1);await advance(48+20);
+    await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    await advance(300);assert.equal(await phase(),'paused');
+    assert.equal(await page.locator('#exportStats').count(),0);
+    await page.waitForTimeout(350);await tap('#hand');await tap('#continue');
+    await advance(1);await advance(32);
+    await page.keyboard.down('ArrowLeft');await advance(18);await page.keyboard.up('ArrowLeft');
+    await advance(248);await page.waitForTimeout(350);
+    assert.equal(await text('heading'),'温室盛放');
+    await tap('#retryShot');await advance(1);
+    await tap('#pause');await page.waitForTimeout(350);
+    await tap('#hand');await tap('#backToResult');
+    assert.equal(await phase(),'over');
+    assert.equal(await text('content'),result);
+    assert.equal(await storage(),original);
+    assert.deepEqual(await exported(),before);
+  }
   for(const [query,label] of [
     ['?classic=1','经典'],['?classic=1&aim=1&observe=1','经典·教+录'],
     ['?aim=0','机心'],['?observe=1','机心·教+录'],['','机心·教学']
@@ -116,6 +164,7 @@ async function check(browser,width,height,reduce){
     assert.equal(await page.evaluate(()=>localStorage.getItem('wild.pinball.best')),'934777');
     assert.equal(await page.evaluate(()=>localStorage.getItem('wild.pinball.best.heart')),'11350');
     await page.waitForTimeout(350);await shot('final-'+part);
+    if(coil)await lastShot();
     await tap('#again');await advance(2);assert.equal(await phase(),'ready');
   }
   assert.deepEqual(errors,[]);await page.close();

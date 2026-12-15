@@ -1,6 +1,7 @@
 import { HEART, STEP } from './contract.js';
 import { PARTS, POLISHED_PARTS, canHitHeart, newRun, choose, fire, tick, applyHit, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
+import { canPractice, createLastShot } from './last-shot.js';
 import { createGuide, createTutor } from './aim.js';
 import { createObserver } from './observe.js';
 import { createSound } from './audio.js';
@@ -41,7 +42,9 @@ const held={left:false,right:false};
 // At low frame rates a tap can begin and end between two RAF callbacks.
 // Latch just the first coil impulse (4 ticks), never a full swing or a second hit.
 const impulse={left:0,right:0};
-const gameOn=()=>run.phase==='ready'||run.phase==='playing';
+let drill=null;
+const phase=()=>drill?.phase??run.phase;
+const gameOn=()=>phase()==='ready'||phase()==='playing';
 
 function resize(){
   if (!renderer) return;
@@ -60,7 +63,7 @@ function resize(){
   stage.style.setProperty('--top',top+'px');
   stage.style.setProperty('--bottom',bottom+'px');
   renderer.resize(canvas.clientWidth,canvas.clientHeight,Math.min(window.devicePixelRatio||1,3));
-  if(run.phase==='paused') draw(0);
+  if(phase()==='paused') draw(0);
 }
 function post(e){events.push(e);audio.play(e);}
 function show(text,sec=1.25,priority=1,look=''){
@@ -107,7 +110,8 @@ function endControl(id,cancel=false){
   // Mobile Safari can require the ending touch to unlock an AudioContext.
   if(!cancel&&(id===charge||keys.has(id)))audio.unlock();
   if(id===charge){ if(cancel) setCharge(false); else launchBall(getPower()); }
-  if(cancel && keys.has(id) && polish && guide)hint=guide.clear();
+  if(cancel && keys.has(id))drill?.invalidate();
+  if(cancel && !drill && keys.has(id) && polish && guide)hint=guide.clear();
   if(keys.delete(id)){
     syncKeys();
     if(cancel){
@@ -117,7 +121,8 @@ function endControl(id,cancel=false){
   }
 }
 function pressPad(id,side){
-  if(!gameOn()||keys.has(id))return;
+  if(!gameOn()||keys.has(id)||(drill&&!drill.acceptsPad))return;
+  if(keys.size)drill?.invalidate();
   keys.set(id,side);syncKeys();
   if(run.phase==='playing')didUseBoard=true;
 }
@@ -149,7 +154,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){
     if(e.repeat)return;
     e.preventDefault();
-    if(run.phase==='paused')resume();else if(gameOn())pauseGame();
+    if(phase()==='paused')resume();else if(gameOn())pauseGame();
     return;
   }
   if(!gameOn()){
@@ -210,25 +215,29 @@ function addExport(){
 }
 function pauseGame(){
   if(!running || !gameOn()) return;
-  if(guide){
+  if(!drill&&guide){
     hint=guide.clear();
     // Pause normally freezes the last canvas; erase any residual engravings.
     draw(0);
   }
-  previousPhase=run.phase; run.phase='paused'; audio.pause(true);
+  drill?.invalidate();
+  const current=drill??run;
+  previousPhase=current.phase; current.phase='paused'; audio.pause(true);
   const lesson=polish?'点亮三灯，再用挡板直击金色机心。':'打亮三盏花灯，让温室盛放。';
-  openSheet('已暂停',
-    '<button id="continue" class="metal">继续游戏</button>'+
+  openSheet(drill?'练习暂停':'已暂停',
+    '<button id="continue" class="metal">继续'+(drill?'练习':'游戏')+'</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
     '<p id="handTip" class="tip"></p>'+
+    (drill?'<button id="retryShot" class="dim">再试这球</button><button id="backToResult" class="dim">返回结算</button>':
     '<p class="tip">'+lesson+'<br>左坡充电，下一次撞灯可多亮一盏。</p>'+
     '<button id="restart" class="dim">重新开始</button>'+
-    '<small class="settingsSummary">'+buildMode.title+'</small>');
-  addExport();
+    '<small class="settingsSummary">'+buildMode.title+'</small>'),drill?'最后一拍 · 不计分':'雨后温室');
+  if(!drill)addExport();
   updateModes();
   $('continue').onclick=resume;
   $('hand').onclick=()=>{oneHand=!oneHand;write('oneHand',oneHand?1:0);updateModes();};
   $('sound').onclick=()=>{toggleSound();updateModes();};
+  if(drill){bindPracticeButtons();return;}
   $('restart').onclick=()=>{
     if(!run.score&&run.phase==='paused'&&previousPhase==='ready'&&run.number===1){reset();return;}
     put('heading','重新开始？');
@@ -238,12 +247,13 @@ function pauseGame(){
   };
 }
 function resume(){
-  if(run.phase!=='paused')return;
-  run.phase=previousPhase; closeSheet();audio.pause(false);
+  if(phase()!=='paused')return;
+  (drill??run).phase=previousPhase; closeSheet();audio.pause(false);
   if(run.phase==='playing')show('继续',.58);
 }
 pause.onclick=pauseGame;
 function reset(){
+  drill=null;
   meter=newMeter();guide=newGuide();hint=null;
   run=newRun({polish});p.park();activeTime=0;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
@@ -271,8 +281,12 @@ function finish(){
   isNew=run.score>record;
   if(isNew){record=run.score;write(bestKey,record);}
   audio.play({type:'over'});
+  summary();
+}
+function summary(){
+  const available=canPractice(run);
   const stats=run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===7?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
-  const tip=run.blooms
+  const tip=available?'差最后一拍。练习用固定来球，不计分。':run.blooms
    ?'再种一种机关，试试不同的球路。'
    :polish&&run.lit===7?'三灯已齐。下一次，用挡板把球直接打进金色花心。'
    :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
@@ -280,8 +294,34 @@ function finish(){
   openSheet(run.blooms?'温室盛放':'雨歇了',
     '<div class="result"><b>'+digits(run.score)+'</b><p>'+stats+' · 最高连击 ×'+run.bestStreak+
     '</p><p>'+(isNew?'新纪录':'最佳')+' · '+digits(record)+'</p></div><p class="tip">'+tip+'</p>'+
-    '<button class="metal" id="again">再来一局</button>',run.blooms?'雨后温室 · 通关':'雨后温室 · 本局结束');
+    (available?'<button class="metal" id="lastShot">再试这球</button>':'')+
+    '<button class="'+(available?'dim':'metal')+'" id="again">再来一局</button>',run.blooms?'雨后温室 · 通关':'雨后温室 · 本局结束');
   addExport();
+  $('again').onclick=reset;
+  if(available)$('lastShot').onclick=()=>startPractice(false);
+}
+function startPractice(retry){
+  if(!canPractice(run))return;
+  drill=createLastShot({retry,reduced:lowMotion.matches});
+  events=[{type:'reset'}];
+  closeSheet();audio.pause(false);draw(0);
+}
+function bindPracticeButtons(){
+  $('retryShot').onclick=()=>startPractice(true);
+  $('backToResult').onclick=()=>{
+    drill=null;events=[{type:'reset'}];
+    audio.pause(false);summary();draw(0);
+  };
+}
+function practiceResult(){
+  const {success,message}=drill.result;
+  openSheet(success?'温室盛放':'这一拍未中',
+    '<p class="tip">'+message+'</p>'+
+    '<button class="metal" id="retryShot">'+(success?'再练一球':'再试这球')+'</button>'+
+    '<div class="toggleLine"><button class="dim" id="backToResult">返回结算</button>'+
+    '<button class="dim" id="again">再来一局</button></div>',
+    '最后一拍 · 练习不计分');
+  bindPracticeButtons();
   $('again').onclick=reset;
 }
 function onBlur(){
@@ -293,12 +333,22 @@ window.addEventListener('blur',onBlur);
 window.addEventListener('pagehide',onBlur);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)onBlur();
-  else if(run.phase!=='paused')audio.pause(false);
+  else if(phase()!=='paused')audio.pause(false);
 });
-window.addEventListener('focus',()=>{if(running&&run.phase!=='paused')audio.pause(false);});
+window.addEventListener('focus',()=>{if(running&&phase()!=='paused')audio.pause(false);});
 function hud(){
-  const {phase,lit,streak,charged,blooms,number}=run;
+  const phase=(drill??run).phase;
   if(stage.dataset.phase!==phase)stage.dataset.phase=phase;
+  stage.toggleAttribute('data-drill',!!drill);
+  if(drill){
+    const won=drill.result?.success;
+    put('goal',won?'直击成功 · 温室盛放':'用挡板直击金色机心');
+    put('chain',won?'一拍命中':drill.result?'这一拍未中':drill.preview?'准备接球':'看准中线');
+    put('coach',drill.result?'练习不计分':oneHand?'银球过中线，点任意侧':'银球过中线，点左半屏');
+    if(feedbackUntil&&time>feedbackUntil)silence();
+    return;
+  }
+  const {lit,streak,charged,blooms,number}=run;
   const remaining=3-number+(phase==='over'||phase==='choice'?0:1);
   if(hudBalls!==remaining){
     [...$('balls').children].forEach((el,i)=>el.classList.toggle('spent',i>=remaining));
@@ -335,6 +385,11 @@ function step(){
     power,modules:run.modules,shield:run.shield&&!run.saver,heart:canHitHeart(run)};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
+  if(drill){
+    for(const e of drill.step(input))post(e);
+    if(drill.phase==='over')practiceResult();
+    return;
+  }
   const contacts=p.step(STEP,input);
   tick(run,STEP,p.state.ball.mode);
   if(run.phase==='playing'){
@@ -371,12 +426,14 @@ function step(){
   }
 }
 function draw(dt){
+  const {ball,angles}=drill?.state??p.state;
+  const lit=drill?(drill.result?.success?0:7):run.lit;
   renderer.render({
-    time,dt,hint,phase:run.phase,ball:p.state.ball,angles:p.state.angles,...held,power,
+    time,dt,hint:drill?null:hint,phase:phase(),ball,angles,...held,power,drill,
     // The physical vine stays visible while launch protection takes precedence.
-    modules:run.modules,shield:run.shield,charged:run.charged,
-    polish,heartOpen:polish&&run.lit===7?1-run.opening/HEART.opening:0,
-    lit:!polish&&run.bloomTime>0?7:run.lit,blooms:run.blooms,reducedMotion:lowMotion.matches
+    modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
+    polish,heartOpen:polish&&lit===7?1-run.opening/HEART.opening:0,
+    lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches
   },events);
   events=[];
 }
@@ -384,7 +441,7 @@ function loop(stamp){
   try {
     const dt=prev?Math.min(.065,Math.max(0,(stamp-prev)/1000)):0;
     prev=stamp;
-    if(run.phase!=='paused' && !document.hidden){
+    if(phase()!=='paused' && !document.hidden){
       time+=dt;
       if(charge!==null){
         power=getPower();
@@ -397,7 +454,7 @@ function loop(stamp){
           residual-=STEP;step();
         }
       }else residual=0;
-      hud();audio.update(p.state.ball,power,run.phase);draw(dt);
+      hud();audio.update(drill?.state.ball??p.state.ball,power,drill?.preview||drill?.result?'over':phase());draw(dt);
     }
     requestAnimationFrame(loop);
   } catch(error) { fail(error); }
