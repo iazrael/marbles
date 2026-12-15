@@ -93,9 +93,10 @@ export function iris(c,Y,light,f,age){
     disc(c,14,bevel,'#2a1a0e',2.4);
     disc(c,8,'#163e35','#e7b364',1.7);
   }
-  // Three inlays wake up as each lamp is lit.
-  for(let i=0;i<3;i++){
-    const a=(i-1)*.55-Math.PI/2;
+  // Each independent lamp has a matching inlay, even while recessed.
+  const count=f.lampCount??3;
+  for(let i=0;i<count;i++){
+    const a=(i-(count-1)/2)*.55-Math.PI/2;
     c.save();c.translate(84*Math.cos(a),84*Math.sin(a));
     const lit=f.lit&(1<<i);
     disc(c,7,lit?'#ffe58a':'#19352f','#cc9f61',2);

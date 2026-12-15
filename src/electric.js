@@ -11,9 +11,26 @@ export const coilPins={
   lowerLeft:pin(163,210),
   upperLeft:pin(159,141)
 };
-export function coilPin(name,width,height){
+// The movable rack can sit above the coil. Telescope only its glass
+// stem: the brass foot, crown, and collision footprint stay full size.
+// This same mapping anchors the arc pins to the moving copper bands.
+const neck=94/456, foot=265/456;
+export function coilY(v,height,retract=0){
+  const amount=Math.max(0,Math.min(1,(foot-v)/(foot-neck)));
+  return height*(v-.96)+SOCKETS.coil.r+amount*retract;
+}
+export function drawCoil(c,img,x,width,height,retract){
+  let a=0;
+  for(const b of [neck,foot,1]){
+    const y=coilY(a,height,retract);
+    c.drawImage(img,0,a*img.height,img.width,(b-a)*img.height,
+      x,y,width,coilY(b,height,retract)-y);
+    a=b;
+  }
+}
+export function coilPin(name,width,height,retract=0){
   const [u,v]=coilPins[name];
-  return [width*(u-.5)-10,height*(v-.96)+SOCKETS.coil.r];
+  return [width*(u-.5)-10,coilY(v,height,retract)];
 }
 export function boltTrace(start,end,bends){
   const dx=end[0]-start[0],dy=end[1]-start[1],d=Math.hypot(dx,dy)||1;
@@ -45,13 +62,13 @@ const idleArcs=[
   ['upperLeft','lowerLeft',[[.23,10],[.41,18],[.56,12],[.74,10]]],
   ['crown','upper',[[.18,-16],[.39,-34],[.60,-30],[.77,-24],[.86,-13]]]
 ];
-export function coilCorona(c,light,width,height,time,charged){
+export function coilCorona(c,light,width,height,time,charged,retract=0){
   const rate=charged?.48:1.54;
   const count=Math.floor(time/rate),u=time/rate-count;
   // Between pulses, allow the real copper and glass to read on small screens.
   if(u>=.43)return;
   const a=Math.sin(Math.PI*u/.43)**1.25, route=idleArcs[count%(charged?3:2)];
-  const [from,to,bends]=route,start=coilPin(from,width,height),end=coilPin(to,width,height);
+  const [from,to,bends]=route,start=coilPin(from,width,height,retract),end=coilPin(to,width,height,retract);
   filament(c,boltTrace(start,end,bends),charged?2.3:1.55,a*(charged?.94:.55));
   light('#76ddff',...start,12,10,a*.74);
   light('#76ddff',...end,16,12,a*.51);

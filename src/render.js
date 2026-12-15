@@ -4,10 +4,10 @@ import { returnRail } from './return-rail.js';
 import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
 // and individual pieces. The original table includes three unlit cap bodies; the
-// moving edition swaps to a clean plate as soon as the first split starts. The pinball is always composited last for legibility.
+// moving edition swaps to a clean plate as soon as the first shuffle starts. The pinball is always composited last for legibility.
 import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH, HEART } from './contract.js';
 import { createKinetics } from './kinetics.js';
-import { coilWidth, coilPin, coilCorona } from './electric.js';
+import { coilWidth, coilPin, coilCorona, coilY, drawCoil } from './electric.js';
 
 const TAU=Math.PI*2;
 const clamp=(a,lo=0,hi=1)=>Math.max(lo,Math.min(hi,a));
@@ -165,13 +165,14 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
   const Y=y=>y+extra*weight(y,projection);
   const particles=[],flashes=[],trail=[];
   const coilHeight=coilWidth*images.coil.height/images.coil.width;
+  let retract=0;
   const terminal=()=>{
-    const [x,y]=coilPin('crown',coilWidth,coilHeight);
+    const [x,y]=coilPin('crown',coilWidth,coilHeight,retract);
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
   const kinetics=createKinetics(c,Y,light,rampDots,terminal);
   let railExit=-100;
-  let grown={}, hits=[-100,-100,-100], surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
+  let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
     railExit=-100;kinetics.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
@@ -236,15 +237,15 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     }
     const pulse=f.reducedMotion ? .5:.5+.5*Math.sin(4*t);
     light(f.charged?color.ice:color.gold,RAMP.x,Y(RAMP.y),56,42,.17+.13*pulse);
-    const split=f.pillars?.layout>=0;
-    const lamps=split?f.pillars.posts:BUMPERS;
+    const shifted=f.pillars?.layout>=0;
+    const lamps=shifted?f.pillars.posts:BUMPERS;
     for(const [n,post] of lamps.entries()){
       const i=post.i??n;
       c.save();
       c.translate(post.x,Y(post.y));
-      if(split)c.scale(post.r/53,post.r/53);
+      if(shifted)c.scale(post.r/53,post.r/53);
       const x=0,y=-(i===1?14:15);
-      const hit=clamp(1-(f.time-hits[i])/.27),lit=(f.lit&(1<<i))!==0||(!split&&flower>.24);
+      const hit=clamp(1-(f.time-hits[i])/.27),lit=(f.lit&(1<<i))!==0||(!shifted&&flower>.24);
       if(lit||hit>0){
         const intensity=(lit ? .31+.04*pulse:0)+hit*.38;
         light('#ff951e',x,y,104,91,intensity);
@@ -330,15 +331,16 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const dx=coil?-10:0;
     stamp(c,'#000000',3,coil?62:mag?31:14,half*.99,coil?67:mag?55:27,.8);
     stamp(c,'#000000',9,coil?67:mag?33:16,half*.79,coil?55:mag?41:24,.72);
-    c.drawImage(images[key],-half+dx,-dy,width,height);
+    if(coil&&retract)drawCoil(c,images.coil,-half+dx,width,height,retract);
+    else c.drawImage(images[key],-half+dx,-dy,width,height);
     c.globalCompositeOperation='lighter';
     if(coil){
-      light(color.ice,0,-dy+height*.36,41,102,.34+hit*.42+.08*Math.sin(t*3.8));
+      light(color.ice,0,coilY(.36,height,retract),41,102-retract*.55,.34+hit*.42+.08*Math.sin(t*3.8));
       light(color.gold,-4,-dy+height*.886,42,42,.35);
-      const [tx,ty]=coilPin('crown',width,height);
+      const [tx,ty]=coilPin('crown',width,height,retract);
       const glow=(f.charged?.38:.14)+hit*.22;
       light(color.ice,tx,ty,29,24,glow);
-      if(!f.reducedMotion)coilCorona(c,light,width,height,t,f.charged);
+      if(!f.reducedMotion)coilCorona(c,light,width,height,t,f.charged,retract);
     } else if(mag){
       light(color.lavender,0,-height*.28,62,52,.35+hit*.5+.13*Math.sin(t*3));
       const u=(t*.65)%1;
@@ -494,11 +496,15 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
   function render(f,events=[]){
     ingest(f,events);
     c.setTransform(1,0,0,1,0,0);
-    const split=f.pillars?.layout>=0;
-    c.drawImage(split?clean:base,0,0);
+    const shifted=f.pillars?.layout>=0;
+    // Retract during the first shuffle. On the shortest table even the
+    // lowest cap (344 + 50) must clear the top of the copper crown.
+    retract=shifted?104:0;
+    if(f.pillars?.motion&&f.blooms===1&&!f.reducedMotion)retract*=f.pillars.motion.progress;
+    c.drawImage(shifted?clean:base,0,0);
     c.setTransform(scale,0,0,scale,0,0);
     c.lineJoin='round';c.lineCap='round';
-    if(split)drawPillars(c,Y,light,cap,f);
+    if(shifted)drawPillars(c,Y,light,cap,f);
     lights(f);
     if(polish){
       const riding=f.companion?.mode==='return'?{...f,ball:f.companion}:f;
@@ -515,7 +521,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue,inlay);
     }
     effects(f);
-    kinetics.draw(f.time,f.reducedMotion,split?f.pillars.posts:BUMPERS);
+    kinetics.draw(f.time,f.reducedMotion,shifted?f.pillars.posts:BUMPERS);
     overlay?.inlay(c,Y,light,f);
     if(!f.drill?.result?.success)silver(f);
     overlay?.foreground(c,Y,light,f);

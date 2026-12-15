@@ -28,7 +28,10 @@ function shell(page, base, label, script) {
     .replace(script+'"', base+script.slice(2)+'"');
 }
 
-const shifting = html.replace('<body>', '<body data-shifting-pillars>');
+const shifting = html
+  .replace('<body>', '<body data-shifting-pillars>')
+  .replace('三颗银球，三盏花灯', '三颗银球，三至五盏花灯')
+  .replace('左侧琥珀坡道，顶部三盏花灯', '左侧琥珀坡道，点亮所有花灯后可击入机心');
 await writeFile(new URL('index.html', out),
   shell(shifting, './'+runtime, version, './src/boot.js')
     .replace('</head>', '<link rel="preload" href="./'+runtime+'assets/conservatory-shift.webp" as="image">\n</head>'));

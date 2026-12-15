@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRenderer, projectY } from '../src/render.js';
+import { createPillars } from '../src/pillars.js';
 import { W,H,FLIPPERS,BUMPERS,SOCKETS,LAUNCH,R } from '../src/contract.js';
 
 // No native packages in the shipped project. These checks exercise draw calls
@@ -12,6 +13,11 @@ function metadata(uri) {
   assert.equal(data.readUInt32LE(4)+8,data.length);
   if(data.toString('ascii',12,16)==='VP8X'){
     return {width:data.readUIntLE(24,3)+1,height:data.readUIntLE(27,3)+1,alpha:!!(data[20]&16)};
+  }
+  if(data.toString('ascii',12,16)==='VP8L'){
+    assert.equal(data[20],0x2f);
+    const bits=data.readUInt32LE(21);
+    return {width:(bits&0x3fff)+1,height:((bits>>>14)&0x3fff)+1,alpha:!!(bits&0x10000000)};
   }
   assert.equal(data.toString('ascii',12,16),'VP8 ');
   return {width:data.readUInt16LE(26),height:data.readUInt16LE(28),alpha:false};
@@ -70,7 +76,7 @@ function canvas(){
   return {width:0,height:0,getContext:()=>ctx,art,get depth(){return depth;}};
 }
 
-test('Renderer follows live physics: one round ball, then drain, growth and restart without ghost sprites',async()=>{
+function mockBrowser(){
   globalThis.Image=class {
     set src(path){
       const url=new URL(path);
@@ -81,6 +87,10 @@ test('Renderer follows live physics: one round ball, then drain, growth and rest
   };
   globalThis.document={createElement:canvas};
   globalThis.window={devicePixelRatio:2};
+}
+
+test('Renderer follows live physics: one round ball, then drain, growth and restart without ghost sprites',async()=>{
+  mockBrowser();
   const surface=canvas();
   const renderer=await createRenderer(surface);
   renderer.resize(393,684,3);
@@ -110,4 +120,31 @@ test('Renderer follows live physics: one round ball, then drain, growth and rest
   state.ball.mode='drained';assert.deepEqual(frame(),['coil','magnet']);
   state.modules=[];state.time=0;state.lit=0;state.ball.mode='ready';
   assert.deepEqual(frame({type:'reset'}),['chrome']);
+});
+
+test('short screen: the coil crown clears all five-post racks without moving its foot',async()=>{
+  mockBrowser();
+  const surface=canvas(), renderer=await createRenderer(surface,{polish:true,shifting:true});
+  renderer.resize(W,H,1);
+  const rack=createPillars(17),seen=new Set();
+  const frame={time:2,dt:1/60,phase:'playing',modules:['coil'],lit:31,heartOpen:1,polish:true,
+    angles:FLIPPERS.map(b=>b.rest),power:0,ball:{...LAUNCH,mode:'ready',vx:0,vy:0},
+    pillars:rack.state,lampCount:5,blooms:4,reducedMotion:true};
+  for(let n=1;n<40;n++){
+    const lampCount=Math.min(5,3+Math.floor(n/2));
+    rack.onEvent({type:'bloom',heart:true,lampCount});
+    rack.advance(1,frame.ball);
+    const {layout,posts}=rack.state;
+    if(lampCount<5||seen.has(layout))continue;
+    seen.add(layout);
+    surface.art.length=0;
+    renderer.render(frame);
+    const slices=surface.art.filter(([name])=>name==='coil');
+    assert.equal(slices.length,3);
+    const top=SOCKETS.coil.y+slices[0][6],bottom=slices.at(-1);
+    for(const p of posts)if(p.y<400)assert.ok(p.y+60*p.r/53<top);
+    assert.ok(Math.abs(bottom[6]+bottom[8]-(SOCKETS.coil.r+.04*304*456/370))<1e-6);
+    assert.equal(surface.depth,0);
+  }
+  assert.equal(seen.size,4);
 });

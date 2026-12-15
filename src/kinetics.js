@@ -126,7 +126,7 @@ export function createKinetics(c,Y,light,ramp,terminal){
     for(const [n,p] of lamps.entries()){
       const i=p.i??n;
       const u=(age-.027*i)/.285;
-      if(u>0&&u<1.25)conduit(p,HEART,38-35*i,u,gold,.84*envelope(u/1.25));
+      if(u>0&&u<1.25)conduit(p,HEART,38-35*(i%3),u,gold,.84*envelope(u/1.25));
     }
   }
   function lift(q,age){
@@ -209,7 +209,7 @@ export function createKinetics(c,Y,light,ramp,terminal){
         light(ice,...source,66,57,.52*fade(age,.04,.32));
         lamps.filter((p,i)=>(q.lamps??0)&(1<<(p.i??i)))
           .sort((a,b)=>Math.hypot(a.x-q.x,a.y-q.y)-Math.hypot(b.x-q.x,b.y-q.y))
-          .forEach((p,i)=>arc(q,source,p,age,lamps.length>3?i>>1:i));
+          .forEach((p,i)=>arc(q,source,p,age,i));
       }else if(q.type==='bloom')blossom(age,q.heart,lamps);
       else if(q.type==='open')awaken(age,lamps);
       else if(q.type==='vine')lift(q,age);

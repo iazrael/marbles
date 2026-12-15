@@ -17,7 +17,6 @@ const smooth=t=>t*t*(3-2*t);
 const tau=2*Math.PI;
 export function drawPillars(c,Y,light,cap,f){
   const {posts,motion}=f.pillars;
-  const lit=i=>!!(f.lit&(1<<i));
   function disc(x,y,r,col,flat=.65){
     c.fillStyle=col;c.beginPath();c.ellipse(x,y,r,r*flat,0,0,tau);c.fill();
   }
@@ -28,7 +27,21 @@ export function drawPillars(c,Y,light,cap,f){
     c.drawImage(cap,x-58*k,Y(y)+60*k-h,116*k,h);
   }
   c.save();
-  if(motion){
+  for(const p of posts)housing(p.x,p.y,p.r);
+  if(motion?.adding){
+    // The new socket gathers light under the glass; the existing posts
+    // stay up and playable. Only the physics latch can raise the new one.
+    const p=motion.to.at(-1), x=p.x, y=Y(p.y);
+    const t=f.reducedMotion?1:smooth(motion.progress);
+    disc(x,y,p.r,'#071510aa');
+    c.globalCompositeOperation='lighter';
+    light('#ffbe56',x,y,75,54,.30+.25*t);
+    for(const k of [0,1]){
+      c.beginPath();c.ellipse(x,y,32+12*k,20+7*k,-Math.PI/8,k*Math.PI,k*Math.PI+tau*t);
+      c.lineWidth=2+2*t;c.strokeStyle=k?'#e4a53a':'#fff9b1';c.stroke();
+    }
+    disc(x,y,9*t,'#fffad7');
+  }else if(motion){
     // Collapse, slide as flat reflections beneath the glass, then latch.
     // No raised target is shown while a ball is blocking the new sockets.
     const {from,to,progress}=motion;
@@ -38,11 +51,11 @@ export function drawPillars(c,Y,light,cap,f){
     }
     const u=smooth(Math.max(0,Math.min(1,(t-.12)/.82)));
     for(const [n,p] of to.entries()){
-      const a=from.length===3?from[p.i]:from[n];
+      const a=from[n];
       const x=a.x+(p.x-a.x)*u;
       const y=Y(a.y)+(Y(p.y)-Y(a.y))*u;
       const glow=Math.sin(u*Math.PI);
-      const color=lit(p.i)?'#ffc457':'#8ee4ce';
+      const color='#8ee4ce';
       c.save();c.globalCompositeOperation='lighter';
       light(color,x,y,53,38,.26+.37*glow);
       c.beginPath();c.ellipse(x,y,20+8*u,11+5*u,0,0,tau);
@@ -54,19 +67,6 @@ export function drawPillars(c,Y,light,cap,f){
         disc(x,y,6*glow,'#fffad7');
       }
       c.restore();
-    }
-  }else{
-    for(let n=0;n<posts.length;n+=2){
-      const a=posts[n],b=posts[n+1];
-      // A short brass bridge and common halo identify the two halves as
-      // one electrical circuit. Neither the bridge nor the halo scores.
-      c.beginPath();c.moveTo(a.x,Y(a.y)+6);c.lineTo(b.x,Y(b.y)+6);
-      for(const [width,color] of [[12,'#211608'],[8,'#a67939'],[3,lit(a.i)?'#fff0a2':'#f5d292']]){
-        c.strokeStyle=color;c.lineWidth=width;c.stroke();
-      }
-      const x=(a.x+b.x)/2,y=(Y(a.y)+Y(b.y))/2+6;
-      disc(x,y,7,'#34200b');disc(x,y,5,lit(a.i)?'#fff6b1':'#cd9c58');
-      for(const p of [a,b])housing(p.x,p.y,p.r);
     }
   }
   c.restore();

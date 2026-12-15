@@ -1,5 +1,5 @@
 import { HEART, STEP } from './contract.js';
-import { PARTS, POLISHED_PARTS, canHitHeart, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
+import { PARTS, POLISHED_PARTS, canHitHeart, lampCount, lampMask, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
 import { canPractice, createLastShot } from './last-shot.js';
 import { createGuide, createTutor } from './aim.js';
@@ -39,7 +39,7 @@ let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
 const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
 let meter=newMeter(), guide=newGuide(), hint=null;
-let run=newRun({polish}), previousPhase='ready', renderer, running=false;
+let run=newRun({polish,shifting}), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
 let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
@@ -226,7 +226,7 @@ function pauseGame(){
   }
   const current=drill??run;
   previousPhase=current.phase; current.phase='paused'; audio.pause(true);
-  const lesson=polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
+  const lesson=shifting?'点亮全部花灯，再用挡板把球打进金色机心。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet(drill?'练习暂停':'已暂停',
     '<button id="continue" class="metal">继续'+(drill?'练习':'游戏')+'</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
@@ -258,7 +258,7 @@ pause.onclick=pauseGame;
 function reset(){
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
-  run=newRun({polish});p=newPhysics();activeTime=0;time=0;banked=0;
+  run=newRun({polish,shifting});p=newPhysics();activeTime=0;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
@@ -294,10 +294,10 @@ function finish(){
 }
 function summary(){
   const available=canPractice(run);
-  const stats=run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===7?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
+  const stats=run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===lampMask(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
   const tip=available?'差最后一拍。练习用固定来球，不计分。':run.blooms
    ?'再种一种机关，试试不同的球路。'
-   :polish&&run.lit===7?'三灯已齐。下一次，用挡板把球打进金色花心。'
+   :polish&&run.lit===lampMask(run)?'三灯已齐。下一次，用挡板把球打进金色花心。'
    :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
    :run.modules.includes('coil')?'让蓄电的球撞到引雷柱，一次点亮三灯。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
   openSheet(run.blooms?'温室盛放':'雨歇了',
@@ -365,14 +365,15 @@ function hud(){
   }
   stage.classList.toggle('charged',charged);
   if(banked!==run.score||!run.score){banked=run.score;put('score',digits(banked));}
-  const count=leafCount(lit);
-  const heart=polish&&lit===7;
+  const count=leafCount(lit), total=lampCount(run);
+  const heart=polish&&lit===lampMask(run);
   let goal=heart?(run.opening?'机心开启中':'')
          :charged?(run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
-         :run.bloomTime>0?'三灯齐亮 · 温室盛放'
+         :run.bloomTime>0?(shifting?'温室盛放 · 花灯 '+count+' / '+total:'三灯齐亮 · 温室盛放')
          :run.saved?'开球保护 · 原球重发'
          :phase==='ready'&&number>1&&time<goalUntil?partCopy(run.modules.at(-1)).hint
-         :count?'花灯 '+count+' / 3 · 还差'+(3-count===1?'一':'两')+'盏'
+         :count?'花灯 '+count+' / '+total+' · 还差'+['','一','两','三','四'][total-count]+'盏'
+         :shifting&&blooms?'花灯 0 / '+total+' · 打开机心'
          :blooms?'盛放 '+blooms+' 次 · 再点亮三灯':polish?'点亮三灯 · 打开机心':'点亮三盏花灯';
   put('goal',goal);
   if(phase==='playing'){
@@ -406,7 +407,7 @@ function step(){
     activeTime+=STEP;
     meter?.step(contacts,p.flips);
     if(guide){
-      input.blockTutor=run.lit===7||run.bloomTime>0||run.charged||!!run.seed||!!run.receiving;
+      input.blockTutor=run.lit===lampMask(run)||run.bloomTime>0||run.charged||!!run.seed||!!run.receiving;
       hint=guide.step(p.state,input,contacts,p.flips);
     }
   }
@@ -427,7 +428,7 @@ function step(){
     else if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',polish ? .92 : 1.35,4,'bright');
     else if(extras.some(ev=>ev.type==='discharge'))show('连锁点灯',.92,3,'spark');
     else if(e.type==='pull')show('磁花牵引 · 踏上左坡',1.1,3);
-    else if(e.type==='ramp'&&(!polish||run.lit!==7))show('琥珀坡道 · 充电',1.08,2,'spark');
+    else if(e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show('琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);
     else if(e.type==='magnet'&&!e.cradle)show('磁花回弹',.72,1);
     if(e.type==='drain'){
@@ -449,7 +450,7 @@ function draw(dt){
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,
     magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
-    polish,heartOpen:polish&&lit===7?1-run.opening/HEART.opening:0,
+    polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&lit===lampMask(run)?1-run.opening/HEART.opening:0,
     lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches
   },events);
   events=[];

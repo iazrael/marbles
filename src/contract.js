@@ -31,7 +31,7 @@ A: src/physics.js -> export function createPhysics()
    input: {left:boolean,right:boolean,power:number,modules:string[],shield:boolean,heart?:boolean,returnRail?:boolean}
    modules: 'coil' | 'magnet' | 'vine' 的已装配列表，可共存；shield 仅指本球藤蔓救球尚可用
    Event: {type:string,x:number,y:number,i?:number,strength?:number,cradle?:boolean} // cradle 仅标记磁花低抛
-   type = 'bumper'(必须 i=0/1/2)|'wall'|'flipper'(i=0/1)|'ramp'(刚入口即且只发一次)
+   type = 'bumper'(i 从 0 到当前灯数减一)|'wall'|'flipper'(i=0/1)|'ramp'(刚入口即且只发一次)
         |'coil'|'magnet'|'vine'(救球成功)|'drain'(过截止线一次)|'rescue'(卡球低频自救)|'heart'(开芯后的有效挡板击球从任意方向入圈)|'pull'(磁花补救，无分)
         |'rail_exit'(首次盛放的回流轨出口，无分；仅正赛与回放显式允许 returnRail)
    strength: 可选 0..1；不重复上报持续接触。world px/s。无 DOM、无计时器、无声音、无计分。
@@ -46,7 +46,7 @@ B: src/render.js -> export async function createRenderer(canvas)
    ball:{x,y,vx,vy,mode,progress}, angles:[left,right], // p.state 中同名字段
    left:boolean,right:boolean,power:number,modules:string[],shield:boolean, // input 同名字段
    seed:'coil'|'vine'|null, receiving:'magnet'|'vine'|'rail'|null, magnetReady:boolean, // 正赛
-   charged:boolean, lit:number, blooms:number, reducedMotion:boolean // lit=三位 bitmask 第 i 位对应花钮 i
+   charged:boolean, lit:number, blooms:number, reducedMotion:boolean // lit=3~5 位 bitmask 第 i 位对应花钮 i
  }
  B 还收到 C 产生的事件（同 Event 并可附 module/points）：
  'launch' | 'seed' (source:'coil'|'vine') | 'grow' (module:'coil'|'magnet'|'vine',x,y) | 'discharge' (lamps: 本次新点亮的花灯 bitmask, source: 命中的机关) | 'bloom'

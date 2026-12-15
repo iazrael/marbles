@@ -15,7 +15,7 @@ function pressed(ranges,step){
 export function replay({launches,choices=[]}, {
   aim=false,observe=false,polish=false,shifting=false,layoutSeed,physics=createPhysics,logic=rules,onStep
 }={}){
-  const p=physics({observe,polish,shifting,layoutSeed}),game=logic.newRun({polish}),events=[];
+  const p=physics({observe,polish,shifting,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
   let guide=aim?(polish?createTutor():createGuide()):null;
   for(const [index,shot] of launches.entries()){
@@ -45,7 +45,7 @@ export function replay({launches,choices=[]}, {
       const contacts=p.step(STEP,controls);
       logic.tick(game,STEP,p.state.ball.mode);
       meter?.step(contacts,p.flips);
-      controls.blockTutor=game.lit===7||game.bloomTime>0||game.charged||!!game.seed||!!game.receiving;
+      controls.blockTutor=game.lit===rules.lampMask(game)||game.bloomTime>0||game.charged||!!game.seed||!!game.receiving;
       const hint=guide?.step(p.state,controls,contacts,p.flips);
       const ordered=logic.scoringOrder?.(game,contacts,p.flips)??contacts;
       for(const e of ordered){

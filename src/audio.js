@@ -119,7 +119,7 @@ export function createSound(startMuted = false) {
         impulse(x,[[110,.2,.27,55],[236,.1,.26,702,'triangle'],[1380,.042,.15,500]],[1100,.25,.18]); break;
       case 'bumper':
         impulse(x,[[164,.13,.11,80]],[3500,.12,.06]);
-        bell(x,[587.33,739.99,880][e.i],.185,.76); break;
+        bell(x,[587.33,739.99,880,987.77,1174.66][e.i],.185,.76); break;
       case 'rail_exit':
         impulse(x,[[315,.094,.14,140],[1318.5,.047,.22]],[1830,.095,.062]);break;
       case 'ramp':

@@ -15,12 +15,20 @@ export const POLISHED_PARTS = {
   vine: {...PARTS.vine, effect:'救回反击，撞灯补一盏', hint:'救球藤回送时，按住右板接球'},
 };
 
+// Completed hearts, not openings, set the target count for the entire run.
+// Classic, the archived editions and the standalone drill keep three lamps.
+export function lampCount(s) {
+  return s.shifting ? Math.min(5,3+Math.floor(s.blooms/2)) : 3;
+}
+export function lampMask(s) { return (1<<lampCount(s))-1; }
+
 export function canHitHeart(s) {
-  return s.polish===true && s.phase==='playing' && s.lit===7 && s.opening===0;
+  return s.polish===true && s.phase==='playing' && s.lit===lampMask(s) && s.opening===0;
 }
 
-export function newRun({polish=false}={}) {
+export function newRun({polish=false,shifting=false}={}) {
   return {
+    ...(polish&&shifting?{shifting:true}:{}),
     ...(polish?{polish:true,opening:0,seed:null,canPrime:false,receiving:null}:{}),
     phase: 'ready', score: 0, number: 1, modules: [], shield: false,
     lit: 0, bestLit: 0, charged: false, blooms: 0, streak: 0, bestStreak: 0,
@@ -28,7 +36,7 @@ export function newRun({polish=false}={}) {
     rescueCount: 0, saved: false, hasVine: false, exitingLauncher: false
   };
 }
-export function leafCount(bits) { return (bits&1)+((bits>>1)&1)+((bits>>2)&1); }
+export function leafCount(bits) { return (bits&1)+((bits>>1)&1)+((bits>>2)&1)+((bits>>3)&1)+((bits>>4)&1); }
 export function options(s) {
   if (s.phase !== 'choice') return [];
   return s.number === 1 ? ['coil','magnet'] : [s.modules[0]==='coil' ? 'magnet':'coil','vine'];
@@ -81,7 +89,7 @@ function clearPowers(s) {
   s.seed=s.receiving=null;s.canPrime=false;
 }
 function prime(s,source,e,out) {
-  if(s.seed||s.charged||s.lit===7)return;
+  if(s.seed||s.charged||s.lit===lampMask(s))return;
   s.seed=source;
   out.push({type:'seed',source,x:e.x,y:e.y});
 }
@@ -110,10 +118,10 @@ export function applyHit(s, e) {
   if (e.type==='heart' && canHitHeart(s)) {
     clearPowers(s);
     s.blooms++;s.lit=0;s.bloomTime=LIGHT_TIME;s.score+=3000;
-    return [{type:'bloom',x:HEART.x,y:HEART.y,points:3000,heart:true}];
+    return [{type:'bloom',x:HEART.x,y:HEART.y,points:3000,heart:true,...(s.shifting?{lampCount:lampCount(s)}:{})}];
   }
   if (s.polish && e.type==='active_flip') {
-    s.canPrime=s.lit!==7 && !s.charged && !s.seed && s.modules.includes('coil');
+    s.canPrime=s.lit!==lampMask(s) && !s.charged && !s.seed && s.modules.includes('coil');
     if(s.receiving==='vine'){
       s.canPrime=false;
       prime(s,'vine',e,out);
@@ -135,13 +143,14 @@ export function applyHit(s, e) {
   }
   if (e.type==='rescue') { s.rescueCount++; return out; }
   if (!['bumper','coil','magnet','ramp'].includes(e.type)) return out;
-  if (e.type==='bumper' && ![0,1,2].includes(e.i)) return out;
+  const total=lampCount(s), full=lampMask(s);
+  if (e.type==='bumper' && (!Number.isInteger(e.i)||e.i<0||e.i>=total)) return out;
   s.streak=s.chainTime>0 ? Math.min(5,s.streak+1) : 1;
   s.chainTime=CHAIN_TIME;
   s.bestStreak=Math.max(s.streak,s.bestStreak);
   let base = 150, discharge = false;
   const before=s.lit, seed=s.seed;
-  const gathering=!s.polish||before!==7;
+  const gathering=!s.polish||before!==full;
   if (e.type==='ramp') {
     if(s.polish)clearPowers(s);
     base=350; s.charged=gathering; s.rampCount++;
@@ -149,16 +158,16 @@ export function applyHit(s, e) {
     base=100;
     s.lit|=(1<<e.i);
     if ((s.charged||seed) && gathering) {
-      // Neighbour clockwise, skipping anything already lit. The pulse is a bonus,
+      // Next circuit in order, skipping anything already lit. The pulse is a bonus,
       // not an extra bumper contact or combo step.
-      for (const n of [1,2]) {
-        const b = 1<<((e.i+n)%3);
+      for (let n=1;n<total;n++) {
+        const b = 1<<((e.i+n)%total);
         if (!(s.lit & b)) { s.lit|=b; break; }
       }
       discharge=true;
     }
   } else if (e.type==='coil' && s.charged && gathering) {
-    s.lit = 7;
+    s.lit = full;
     discharge=true;
   } else if (s.polish && e.type==='coil' && s.canPrime) {
     s.canPrime=false;
@@ -176,11 +185,11 @@ export function applyHit(s, e) {
     out.push({type:'discharge',x:e.x,y:e.y,lamps:s.lit&~before,source:e.type,...(seed?{seed}:{})});
   }
   s.score+=base*s.streak;
-  if (s.polish && before!==7 && s.lit===7) {
+  if (s.polish && before!==full && s.lit===full) {
     clearPowers(s);
     s.opening=HEART.opening;
     out.push({type:'open',x:HEART.x,y:HEART.y});
-  } else if (!s.polish && s.lit===7) {
+  } else if (!s.polish && s.lit===full) {
     s.score+=3000;
     s.blooms++;
     s.bloomTime=LIGHT_TIME;
