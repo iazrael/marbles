@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const root = new URL('../', import.meta.url);
 const sha = 'a'.repeat(40);
-test('production ships dual ball by default and keeps the three-ball and preview editions distinct', async (t) => {
+test('production ships shifting pillars by default and keeps the prior editions distinct', async (t) => {
   const dir=await mkdtemp(join(tmpdir(),'marbles-release-test-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   for (const path of ['index.html','VERSION','src','prototype','assets','style.css']) {
@@ -25,20 +25,24 @@ test('production ships dual ball by default and keeps the three-ball and preview
   run('build-split.mjs');
 
   const entry=await read('dist/index.html'), legacy=await read('dist/three-ball/index.html');
-  const preview=await read('dist-split/index.html');
+  const preview=await read('dist-split/index.html'), dual=await read('dist/double-ball/index.html');
   assert.ok(entry.includes('data-build="'+sha+'">v'+version));
-  assert.ok(entry.includes('data-three-ball="./three-ball/"'));
-  assert.ok(entry.includes('src="./'+path+'/prototype/boot.js"'));
-  assert.match(entry,/id="launchText">开球/);
+  assert.match(entry,/<body data-shifting-pillars>/);
+  assert.ok(entry.includes('./'+path+'/assets/conservatory-shift.webp'));
+  assert.ok(entry.includes('src="./'+path+'/src/boot.js"'));
+  assert.match(entry,/id="launchText">按住蓄力/);
+  assert.ok(dual.includes('data-build="'+sha+'">v1.4.0'));
+  assert.ok(dual.includes('src="../'+path+'/prototype/boot.js"'));
+  assert.ok(!dual.includes('data-shifting-pillars'));
   assert.ok(!entry.includes('试玩'));
   assert.ok(legacy.includes('data-build="'+sha+'">v1.3.0'));
   assert.ok(legacy.includes('src="../'+path+'/src/boot.js"'));
-  assert.ok(!legacy.includes('data-three-ball='));
+  assert.ok(!legacy.includes('data-shifting-pillars'));
   assert.match(preview,/v1\.4 试玩/);
   assert.ok(!preview.includes('data-three-ball='));
   assert.ok(preview.includes('src="./prototype/boot.js"'));
-  for(const url of ['style.css','prototype/boot.js','assets/conservatory.webp','src/boot.js']) {
+  for(const url of ['style.css','prototype/boot.js','assets/conservatory.webp','assets/conservatory-shift.webp','src/boot.js']) {
     await access(join(dir,'dist',path,url));
   }
-  for(const part of ['coil','magnet','vine']) await access(join(dir,'dist','three-ball','assets',part+'.webp'));
+  for(const page of ['', 'three-ball']) for(const part of ['coil','magnet','vine']) await access(join(dir,'dist',page,'assets',part+'.webp'));
 });

@@ -18,6 +18,7 @@ const runtime = 'game-' + sha + '/';
 const html = await readFile(new URL('index.html', root), 'utf8');
 await mkdir(new URL(runtime, out), {recursive:true});
 await mkdir(new URL('three-ball/', out), {recursive:true});
+await mkdir(new URL('double-ball/', out), {recursive:true});
 
 function shell(page, base, label, script) {
   return page
@@ -27,17 +28,24 @@ function shell(page, base, label, script) {
     .replace(script+'"', base+script.slice(2)+'"');
 }
 
+const shifting = html.replace('<body>', '<body data-shifting-pillars>');
 await writeFile(new URL('index.html', out),
-  shell(splitPage(html, {official:true}), './'+runtime, version, './prototype/boot.js'));
+  shell(shifting, './'+runtime, version, './src/boot.js')
+    .replace('</head>', '<link rel="preload" href="./'+runtime+'assets/conservatory-shift.webp" as="image">\n</head>'));
 await writeFile(new URL('three-ball/index.html', out),
   shell(html, '../'+runtime, '1.3.0', './src/boot.js'));
+await writeFile(new URL('double-ball/index.html', out),
+  shell(splitPage(html, {official:true}).replace('data-three-ball="./three-ball/"','data-three-ball="../three-ball/"'),
+    '../'+runtime, '1.4.0', './prototype/boot.js'));
 for (const path of ['style.css','src','prototype','assets']) {
   await cp(new URL(path, root), new URL(runtime+path, out), {recursive:true});
 }
-// Three-ball's choice cards were authored with document-relative image URLs.
-await mkdir(new URL('three-ball/assets/', out), {recursive:true});
-for (const part of ['coil','magnet','vine']) {
-  const name = 'assets/'+part+'.webp';
-  await cp(new URL(name, root), new URL('three-ball/'+name, out));
+// Both three-ball editions keep document-relative choice card thumbnails.
+for (const page of ['', 'three-ball/']) {
+  await mkdir(new URL(page+'assets/', out), {recursive:true});
+  for (const part of ['coil','magnet','vine']) {
+    const name = 'assets/'+part+'.webp';
+    await cp(new URL(name, root), new URL(page+name, out));
+  }
 }
 console.log(fileURLToPath(out));

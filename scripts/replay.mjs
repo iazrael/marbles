@@ -1,5 +1,5 @@
 // Fixed-step *effective* input, after single-hand mapping and pulse latching.
-// An interval [a,b) starts at zero-based tick a and ends before b. No RNG,
+// An interval [a,b) starts at zero-based tick a and ends before b. No wall-clock RNG,
 // clock, state patching or synthesized contacts. The driver also accepts the
 // historical solver/rules pair for independent differential tests.
 import { STEP } from '../src/contract.js';
@@ -13,11 +13,11 @@ function pressed(ranges,step){
 }
 
 export function replay({launches,choices=[]}, {
-  aim=false,observe=false,polish=false,physics=createPhysics,logic=rules,onStep
+  aim=false,observe=false,polish=false,shifting=false,layoutSeed,physics=createPhysics,logic=rules,onStep
 }={}){
-  const p=physics({observe,polish}),game=logic.newRun({polish}),events=[];
+  const p=physics({observe,polish,shifting,layoutSeed}),game=logic.newRun({polish}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
-  const guide=aim?(polish?createTutor():createGuide()):null;
+  let guide=aim?(polish?createTutor():createGuide()):null;
   for(const [index,shot] of launches.entries()){
     const {power,left,right,ready=1}=shot;
     const launch=index+1;
@@ -53,7 +53,11 @@ export function replay({launches,choices=[]}, {
         const extras=logic.applyHit(game,e);
         if(e.type!=='active_flip')record(n,{...e,points:game.score-gain});
         for(const extra of extras){
-          if(extra.type==='open')guide?.clear();
+          p.pillars?.onEvent(extra);
+          if(extra.type==='open'){
+            guide?.clear();
+            if(p.pillars)guide=null;
+          }
           meter?.bonus(extra);
           record(n,extra);
         }

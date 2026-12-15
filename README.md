@@ -1,10 +1,10 @@
 # 野生球台 · 雨后温室
 
-**当前正式版：1.4.0「双珠共鸣」**。打开默认入口，按「开球」，从差一盏灯的固定来球开始。三灯齐亮后，看左板光：金色时点左侧打碎左灯，蓝色时点左侧打碎右灯。接住银球与露珠，再把两颗分别打进机芯。这一版不计分，可以立即重来。
+**当前正式版：1.4.1「灯柱变阵」**。恢复标准三球对局，场上同时只有一颗银球。三盏花灯全亮后，三根灯柱会各自分成两个有实体碰撞的灯头；有效打进中央机心后，灯柱换到另一套不重样的布局，机心位置不动。
 
-[三球版 1.3.0](https://appx.imatlas.com/marbles/three-ball/) 仍可玩，也可从双珠版暂停或结算页选择「三球版」。旧版最高分留在原来的浏览器，未改存储键。页面右上角显示玩法版本；两版使用按提交号隔离的资源。
+[标准三球版 1.3.0](https://appx.imatlas.com/marbles/three-ball/) 保留固定灯柱；[双珠版 1.4.0](https://appx.imatlas.com/marbles/double-ball/) 单独存档，不再是默认。页面右上角显示对应版本。
 
-## 三球版玩法（1.3.0）
+## 玩法
 
 一关竖屏弹珠游戏。按住并松开发射，触碰左右侧抬起挡板；键盘也可使用方向键和空格。点亮三盏花灯，铜瓣全开后，用挡板击球；之后从任意方向进入金色机心都能触发「温室盛放」并拿到 3,000 分，反弹入圈也算。一局三颗球，两次在球台上种下机关的机会；它们直接改变下一球的路线或救球机会。
 
@@ -50,7 +50,7 @@ npm install --prefix "$qa" playwright-core
 NODE_PATH="$qa/node_modules" node scripts/browser-smoke.cjs
 ```
 
-可用 `CHROME_BIN` 指定浏览器路径，`PORT` 指定本机端口。三球版脚本以四种窗口尺寸检查暂停、教学、机关、机心命中、回流中暂停与左板反击、结算及成绩隔离，截图保存至 `qa-output/`。双珠正式入口可运行 `NODE_PATH="$qa/node_modules" node scripts/split-smoke.cjs http://127.0.0.1:8080/` 验证两条路线。帧时钟由脚本控制，不能据此判断真机帧率或触感。
+可用 `CHROME_BIN` 指定浏览器路径，`PORT` 指定本机端口。三球版脚本以四种窗口尺寸检查暂停、教学、机关、机心命中、回流中暂停与左板反击、结算及成绩隔离，截图保存至 `qa-output/`。存档双珠入口可运行 `NODE_PATH="$qa/node_modules" node scripts/split-smoke.cjs http://127.0.0.1:8080/double-ball/` 验证两条路线。帧时钟由脚本控制，不能据此判断真机帧率或触感。
 
 - [1.4：碎灯双珠设计与验收](docs/BLOOM-SPLIT-PROTOTYPE.md)
 - [1.3：三件机关与打法验收](docs/MODULE-PLAYSTYLES.md)
@@ -67,4 +67,4 @@ NODE_PATH="$qa/node_modules" node scripts/browser-smoke.cjs
 
 [开始试玩](https://iazrael.github.io/marbles/) · [查看发布结果](https://github.com/iazrael/marbles/actions/workflows/pages.yml)
 
-每次推送到 `main` 或从该分支手动运行工作流时，先跑测试，再将静态游戏打包到 `dist/` 并部署。默认页是双珠共鸣，`/three-ball/` 保留原玩法。只有网页入口、样式、运行时模块与游戏素材会进入网站，设计稿、文档和测试不随站点发布。
+每次推送到 `main` 或从该分支手动运行工作流时，先跑测试，再将静态游戏打包到 `dist/` 并部署。默认页是灯柱变阵；`/three-ball/` 保留固定灯柱，`/double-ball/` 保留上一版。只有网页入口、样式、运行时模块与游戏素材会进入网站，设计稿、文档和测试不随站点发布。

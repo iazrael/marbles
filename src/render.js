@@ -1,9 +1,10 @@
+import { drawPillars, lampCutout } from './pillar-art.js';
 import { iris, teaching } from './iris.js';
 import { returnRail } from './return-rail.js';
 import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
-// and individual pieces. No scoreboard, moving part or glowing lamp lives in the
-// table texture. The pinball is always composited last for legibility.
+// and individual pieces. The original table includes three unlit cap bodies; the
+// moving edition swaps to a clean plate as soon as the first split starts. The pinball is always composited last for legibility.
 import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH, HEART } from './contract.js';
 import { createKinetics } from './kinetics.js';
 import { coilWidth, coilPin, coilCorona } from './electric.js';
@@ -144,11 +145,14 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
   c.restore();
 }
 
-export async function createRenderer(canvas,{polish=false,overlay=null}={}) {
+export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false}={}) {
   const projection=polish?heartBands:bands;
-  const images=Object.fromEntries(await Promise.all(layers.map(loadAsset)));
+  const required=shifting?[...layers,'conservatory-shift']:layers;
+  const images=Object.fromEntries(await Promise.all(required.map(loadAsset)));
+  const cap=shifting?lampCutout(images.conservatory):null;
   const c=canvas.getContext('2d',{alpha:false});
   const base=document.createElement('canvas');
+  const clean=shifting?document.createElement('canvas'):null;
   const sprites=new Map();
   const stamp=(ctx,col,x,y,rx,ry=rx,alpha=1)=>{
     if(alpha<=0||!Number.isFinite(x+y+rx+ry))return;
@@ -192,14 +196,20 @@ export async function createRenderer(canvas,{polish=false,overlay=null}={}) {
     const w=Math.round(width*density),h=Math.round(height*density);
     if(w===canvas.width&&h===canvas.height&&w===base.width&&h===base.height)return;
     canvas.width=base.width=w;canvas.height=base.height=h;scale=w/W;extra=h/scale-H;
-    const b=base.getContext('2d',{alpha:false});b.imageSmoothingQuality='high';
+    paintBase(base,images.conservatory,w,h);
+    if(clean)paintBase(clean,images['conservatory-shift'],w,h);
+    trail.length=0;haveBall=false;
+  }
+  function paintBase(surface,plate,w,h){
+    surface.width=w;surface.height=h;
+    const b=surface.getContext('2d',{alpha:false});b.imageSmoothingQuality='high';
     for(let i=1;i<projection.length;i++){
       const a=projection[i-1][0],z=projection[i][0];
       const top=Math.round(Y(a)*scale),end=Math.round(Y(z)*scale);
-      b.drawImage(images.conservatory,0,a,W,z-a,0,top,w,end-top);
+      b.drawImage(plate,0,a,W,z-a,0,top,w,end-top);
     }
     b.setTransform(scale,0,0,scale,0,0);
-    socket(b,'coil');socket(b,'magnet');trail.length=0;haveBall=false;
+    socket(b,'coil');socket(b,'magnet');
   }
   function lights(f){
     const t=f.reducedMotion?0:f.time;
@@ -226,9 +236,15 @@ export async function createRenderer(canvas,{polish=false,overlay=null}={}) {
     }
     const pulse=f.reducedMotion ? .5:.5+.5*Math.sin(4*t);
     light(f.charged?color.ice:color.gold,RAMP.x,Y(RAMP.y),56,42,.17+.13*pulse);
-    for(let i=0;i<BUMPERS.length;i++){
-      const {x,y:y0}=BUMPERS[i],y=Y(y0)-(i===1?14:15);
-      const hit=clamp(1-(f.time-hits[i])/.27),lit=(f.lit&(1<<i))!==0||flower>.24;
+    const split=f.pillars?.layout>=0;
+    const lamps=split?f.pillars.posts:BUMPERS;
+    for(const [n,post] of lamps.entries()){
+      const i=post.i??n;
+      c.save();
+      c.translate(post.x,Y(post.y));
+      if(split)c.scale(post.r/53,post.r/53);
+      const x=0,y=-(i===1?14:15);
+      const hit=clamp(1-(f.time-hits[i])/.27),lit=(f.lit&(1<<i))!==0||(!split&&flower>.24);
       if(lit||hit>0){
         const intensity=(lit ? .31+.04*pulse:0)+hit*.38;
         light('#ff951e',x,y,104,91,intensity);
@@ -244,6 +260,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null}={}) {
         }
         c.restore();
       }else if(f.phase==='ready')light('#ffb25e',x,y,73,59,.07+.065*Math.sin(t*2.7+i));
+      c.restore();
     }
     c.restore();
   }
@@ -477,9 +494,11 @@ export async function createRenderer(canvas,{polish=false,overlay=null}={}) {
   function render(f,events=[]){
     ingest(f,events);
     c.setTransform(1,0,0,1,0,0);
-    c.drawImage(base,0,0);
+    const split=f.pillars?.layout>=0;
+    c.drawImage(split?clean:base,0,0);
     c.setTransform(scale,0,0,scale,0,0);
     c.lineJoin='round';c.lineCap='round';
+    if(split)drawPillars(c,Y,light,cap,f);
     lights(f);
     if(polish){
       const riding=f.companion?.mode==='return'?{...f,ball:f.companion}:f;
@@ -496,7 +515,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null}={}) {
       bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue,inlay);
     }
     effects(f);
-    kinetics.draw(f.time,f.reducedMotion);
+    kinetics.draw(f.time,f.reducedMotion,split?f.pillars.posts:BUMPERS);
     overlay?.inlay(c,Y,light,f);
     if(!f.drill?.result?.success)silver(f);
     overlay?.foreground(c,Y,light,f);

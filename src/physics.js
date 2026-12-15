@@ -3,6 +3,7 @@
 // This module deliberately owns neither score, inventory nor wall-clock time.
 import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP, HEART } from './contract.js';
 import { track, returnPath, gatherTime, returnTime } from './tracks.js';
+import { createPillars } from './pillars.js';
 
 const GRAVITY = 1380;
 const MAX_SPEED = 2280;
@@ -53,12 +54,14 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false,paired=false}={}) {
+export function createPhysics({observe=false,polish=false,paired=false,shifting=false,layoutSeed}={}) {
   const tracking=observe||polish;
   let direct,aperture,lipReady,heartArmed;
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
+  const pillars=shifting&&polish&&!paired?createPillars(layoutSeed):null;
+  if(pillars)state.pillars=pillars.state;
   let heldTime;
   function cancelHold(){heldTime=0;state.magnetReady=false;}
   const flips=[],struck=[false,false],armed=[false,false],down=[false,false];
@@ -263,7 +266,8 @@ export function createPhysics({observe=false,polish=false,paired=false}={}) {
     ball.vx+=nx*(close+rebound); ball.vy+=ny*(close+rebound);
     if (!active) return;
 
-    emit(type,Math.max(0.42,close/1250),i,0.14);
+    const hit=emit(type,Math.max(0.42,close/1250),i,0.14);
+    if(pillars&&type==='bumper')hit.post=post;
   }
 
   function crossHeart(x,y,returnRail) {
@@ -321,7 +325,9 @@ export function createPhysics({observe=false,polish=false,paired=false}={}) {
     // returning flipper meets a side guide. Separating contacts never kick.
     for (let pass=0; pass<2; pass++) {
       collideRails();
-      if (ball.y<430) for (let i=0; i<3; i++) collidePost(BUMPERS[i],'bumper',i);
+      if(pillars){
+        for(const post of pillars.state.posts)collidePost(post,'bumper',post.i);
+      }else if (ball.y<430) for (let i=0; i<3; i++) collidePost(BUMPERS[i],'bumper',i);
       if (hasCoil) collidePost(coil,'coil');
       if (ball.y>880) { collideFlipper(0); collideFlipper(1); }
     }
@@ -385,6 +391,7 @@ export function createPhysics({observe=false,polish=false,paired=false}={}) {
     flips.length=0;
     events=[];
     if (!(seconds>0) || !Number.isFinite(seconds) || ball.mode==='drained') return events;
+    pillars?.advance(Math.min(seconds,1/15),ball);
     aperture=polish&&input.heart===true;
     if(!aperture){direct=-1;heartArmed=false;}
     hasCoil=!!input.modules?.includes('coil');
@@ -419,5 +426,5 @@ export function createPhysics({observe=false,polish=false,paired=false}={}) {
     resetDwell();
   }
   park();
-  return { state, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
+  return { state, pillars, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
 }

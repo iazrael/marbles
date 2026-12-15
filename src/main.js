@@ -16,6 +16,7 @@ const digits=n=>String(Math.trunc(n)).padStart(6,'0').replace(/\B(?=(\d{3})+(?!\
 const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=value; };
 const params=new URLSearchParams(location.search);
 const polish=params.get('classic')!=='1';
+const shifting=polish&&document.body.hasAttribute('data-shifting-pillars');
 const aim=polish?params.get('aim')!=='0':params.get('aim')==='1';
 const observe=params.get('observe')==='1';
 const parts=polish?POLISHED_PARTS:PARTS;
@@ -30,7 +31,11 @@ buildMode.textContent=(polish?'机心':'经典')+(aim?(observe?'·教+录':'·�
 buildMode.title=(polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+' · 记录'+(observe?'开':'关');
 buildMode.toggleAttribute('data-preview',aim||observe);
 
-const p=createPhysics({observe,polish});
+function newPhysics(){
+  const layoutSeed=shifting?Math.floor(Math.random()*4294967296):undefined;
+  return createPhysics({observe,polish,shifting,layoutSeed});
+}
+let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
 const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
 let meter=newMeter(), guide=newGuide(), hint=null;
@@ -253,7 +258,7 @@ pause.onclick=pauseGame;
 function reset(){
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
-  run=newRun({polish});p.park();activeTime=0;time=0;banked=0;
+  run=newRun({polish});p=newPhysics();activeTime=0;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
@@ -409,9 +414,14 @@ function step(){
     const gain=run.score;
     const extras=applyHit(run,e);
     if(e.type!=='active_flip')post({...e,points:run.score-gain});
-    for(const additional of extras){meter?.bonus(additional);post(additional);}
+    for(const additional of extras){
+      p.pillars?.onEvent(additional);
+      meter?.bonus(additional);post(additional);
+    }
     if(extras.some(ev=>ev.type==='open')){
       hint=guide?.clear();
+      // The old calibrated right-bat lamp band applies to the fixed rack only.
+      if(shifting)guide=null;
       silence();
     }
     else if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',polish ? .92 : 1.35,4,'bright');
@@ -434,7 +444,7 @@ function draw(dt){
   const {ball,angles}=drill?.state??p.state;
   const lit=drill?(drill.result?.success?0:7):run.lit;
   renderer.render({
-    time,dt,hint:drill?null:hint,phase:phase(),ball,angles,...held,power,drill,
+    time,dt,hint:drill?null:hint,phase:phase(),ball,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
     // The physical vine stays visible while launch protection takes precedence.
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,
@@ -475,7 +485,7 @@ function fail(error){
 }
 async function boot(){
   const {createRenderer}=await import('./render.js');
-  renderer=await createRenderer(canvas,{polish});
+  renderer=await createRenderer(canvas,{polish,shifting});
   resize();hud();draw(0);
   $('boot').hidden=true;running=true;
   new ResizeObserver(resize).observe(stage);

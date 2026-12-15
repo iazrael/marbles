@@ -43,9 +43,7 @@ export function createKinetics(c,Y,light,ramp,terminal){
       if(small<0&&type!=='bloom')return;
       cues.splice(Math.max(0,small),1);
     }
-    const targets=BUMPERS.filter((_,i)=>(event.lamps??0)&(1<<i))
-      .sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
-    cues.push({...event,t,targets,seed:++sequence});
+    cues.push({...event,t,seed:++sequence});
   }
   function ignition(q,age){
     // A quick spring recoil and rising sparks give the first tap a payoff.
@@ -58,7 +56,7 @@ export function createKinetics(c,Y,light,ramp,terminal){
     }
   }
   function impact(q,age){
-    const p=BUMPERS[q.i], bumper=q.type==='bumper'&&p;
+    const p=q.post??BUMPERS[q.i], bumper=q.type==='bumper'&&p;
     const strength=clamp(q.strength??.65);
     const angle=bumper?Math.atan2(q.y-p.y,q.x-p.x):q.i===1?-2.3:-.85;
     const u=age/duration[q.type], y=Y(q.y);
@@ -124,10 +122,11 @@ export function createKinetics(c,Y,light,ramp,terminal){
     ray(path,tint,opacity,3.5);
     light(tint,...path.at(-1),32,29,opacity*.76);
   }
-  function awaken(age){
-    for(let i=0;i<3;i++){
+  function awaken(age,lamps){
+    for(const [n,p] of lamps.entries()){
+      const i=p.i??n;
       const u=(age-.027*i)/.285;
-      if(u>0&&u<1.25)conduit(BUMPERS[i],HEART,38-35*i,u,gold,.84*envelope(u/1.25));
+      if(u>0&&u<1.25)conduit(p,HEART,38-35*i,u,gold,.84*envelope(u/1.25));
     }
   }
   function lift(q,age){
@@ -148,9 +147,9 @@ export function createKinetics(c,Y,light,ramp,terminal){
     }
     c.restore();
   }
-  function blossom(age,heart){
-    for(let i=0;i<BUMPERS.length;i++){
-      const {x,y:wy,r}=BUMPERS[i],y=Y(wy);
+  function blossom(age,heart,lamps){
+    for(const [n,p] of lamps.entries()){
+      const {x,y:wy,r,i=n}=p,y=Y(wy);
       const t=age-.13-i*.075;
       if(t<0)continue;
       const open=ease(t/.43), a=fade(t,.32,1.26);
@@ -182,7 +181,7 @@ export function createKinetics(c,Y,light,ramp,terminal){
       light('#ffc56d',x,y,272,198,alpha*.54);
     }
   }
-  function draw(time,reduced){
+  function draw(time,reduced,lamps=BUMPERS){
     for(let i=cues.length-1;i>=0;i--){
       if(time-cues[i].t>=duration[cues[i].type]||reduced)cues.splice(i,1);
     }
@@ -208,9 +207,11 @@ export function createKinetics(c,Y,light,ramp,terminal){
         // Source halo still appears on a spent target with no new lamps.
         const source=q.source==='coil'&&terminal?terminal():project([q.x,q.y]);
         light(ice,...source,66,57,.52*fade(age,.04,.32));
-        q.targets.forEach((p,i)=>arc(q,source,p,age,i));
-      }else if(q.type==='bloom')blossom(age,q.heart);
-      else if(q.type==='open')awaken(age);
+        lamps.filter((p,i)=>(q.lamps??0)&(1<<(p.i??i)))
+          .sort((a,b)=>Math.hypot(a.x-q.x,a.y-q.y)-Math.hypot(b.x-q.x,b.y-q.y))
+          .forEach((p,i)=>arc(q,source,p,age,lamps.length>3?i>>1:i));
+      }else if(q.type==='bloom')blossom(age,q.heart,lamps);
+      else if(q.type==='open')awaken(age,lamps);
       else if(q.type==='vine')lift(q,age);
       else if(q.type==='pull'){
         const u=age/.46;
