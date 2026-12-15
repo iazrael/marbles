@@ -57,6 +57,7 @@ async function check(browser,width,height,reduce){
   }
   async function choose(name){
     await page.waitForTimeout(350); // allow CSS sheet animation to settle
+    if(name==='vine')await shot('choices-vine');
     await tap('[data-part='+name+']');
     await advance(15);
     assert.equal(await phase(),'ready');
@@ -154,6 +155,41 @@ async function check(browser,width,height,reduce){
     }else{
       await advance(68);
       assert.match(await text('goal'),wait===44?/还差一盏/:/已充电/);
+    }
+  }
+  // Same cold launch and no score injection. Use the actual selection
+  // sheet, then a single physical input stream per module.
+  for(const role of ['coil','magnet','vine']){
+    await ready('?observe=1');
+    await tap('#launch');await advance(495);
+    await choose(role==='magnet'?'magnet':'coil');
+    if(role==='coil'){
+      await page.keyboard.down('Space');
+      await page.evaluate(()=>window.pull(134.4));
+      await page.keyboard.up('Space');
+      await advance(227);await flip(18);await advance(73);
+      assert.equal(await text('coach'),'');
+      await shot('seed-coil');
+      await advance(50);assert.match(await text('goal'),/开启中/);
+      await shot('seed-coil-chain');
+    }else if(role==='magnet'){
+      await tap('#launch');
+      await page.keyboard.down('ArrowRight');await advance(178); // one hand: either side
+      await shot('magnet-ready');
+      await advance(52);await shot('magnet-skip');
+      await advance(370);assert.equal(await text('coach'),'');
+      await shot('magnet-held');
+      await page.keyboard.up('ArrowRight');
+      await advance(62);await flip(18);await advance(80);
+      assert.match(await text('goal'),/还差一盏/);
+    }else{
+      await tap('#launch');await advance(600);await choose('vine');
+      await tap('#launch');await advance(655);
+      await shot('vine-arrival');
+      await advance(25);await tap('#right');await advance(16);
+      await shot('seed-vine');
+      await advance(40);assert.match(await text('goal'),/开启中/);
+      await shot('seed-vine-chain');
     }
   }
   for(const part of ['coil','magnet']){

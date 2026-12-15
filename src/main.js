@@ -1,5 +1,5 @@
 import { HEART, STEP } from './contract.js';
-import { PARTS, POLISHED_PARTS, canHitHeart, newRun, choose, fire, tick, applyHit, leafCount, options } from './rules.js';
+import { PARTS, POLISHED_PARTS, canHitHeart, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
 import { canPractice, createLastShot } from './last-shot.js';
 import { createGuide, createTutor } from './aim.js';
@@ -37,7 +37,7 @@ let meter=newMeter(), guide=newGuide(), hint=null;
 let run=newRun({polish}), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
-let catchingReturn=false, didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
+let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
 const held={left:false,right:false};
 // At low frame rates a tap can begin and end between two RAF callbacks.
 // Latch just the first coil impulse (4 ticks), never a full swing or a second hit.
@@ -75,6 +75,7 @@ function silence(){$('goal').hidden=false;feedback.textContent='';feedback.class
 function setSide(side,down){
   if (held[side]===down) return;
   held[side]=down;
+  if(!down&&side==='left')p.cancelHold();
   if(down)impulse[side]=4;
   stage.classList.toggle(side+'-down',down);
   $(side).setAttribute('aria-pressed',String(down));
@@ -92,7 +93,7 @@ function setCharge(on){
   put('releaseHint',on?'蓄力中':'松开发射');
 }
 function clearInput(){
-  keys.clear();syncKeys();impulse.left=impulse.right=0;setCharge(false);
+  p.cancelHold();keys.clear();syncKeys();impulse.left=impulse.right=0;setCharge(false);
   for(const el of [$('left'),$('right'),launch]) el.blur();
 }
 function startCharge(id){
@@ -253,13 +254,19 @@ function reset(){
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
   run=newRun({polish});p.park();activeTime=0;time=0;banked=0;
-  catchingReturn=false;didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
+  didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
+}
+function partCopy(id){
+  if(polish&&oneHand&&id==='magnet'){
+    return {...parts.magnet,effect:'提前按住，入花送左板',hint:'入花前按住任一侧，左板托球'};
+  }
+  return parts[id];
 }
 function offer(){
   const ids=options(run);
   const cards=ids.map(id=>{
-    const o=parts[id];
+    const o=partCopy(id);
     return '<button class="choice" data-part="'+id+'"><img alt="" src="./assets/'+id+'.webp">'+
       '<span><strong>'+o.name+'<small>'+o.place+'</small></strong>'+o.effect+'</span></button>';
   }).join('');
@@ -359,7 +366,7 @@ function hud(){
          :charged?(run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
          :run.bloomTime>0?'三灯齐亮 · 温室盛放'
          :run.saved?'开球保护 · 原球重发'
-         :phase==='ready'&&number>1&&time<goalUntil?parts[run.modules.at(-1)].hint
+         :phase==='ready'&&number>1&&time<goalUntil?partCopy(run.modules.at(-1)).hint
          :count?'花灯 '+count+' / 3 · 还差'+(3-count===1?'一':'两')+'盏'
          :blooms?'盛放 '+blooms+' 次 · 再点亮三灯':polish?'点亮三灯 · 打开机心':'点亮三盏花灯';
   put('goal',goal);
@@ -368,7 +375,7 @@ function hud(){
     put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:'雨后温室');
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
-    put('coach',heart||catchingReturn||p.state.ball.mode==='return'?''
+    put('coach',heart||run.receiving||run.seed||p.state.magnetReady||p.state.ball.mode==='return'?''
       :polish&&run.bloomTime?'金心命中 · 温室盛放'
       :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
       :hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板，早拍打灯，晚拍上坡'
@@ -389,24 +396,19 @@ function step(){
     return;
   }
   const contacts=p.step(STEP,input);
-  // While the player is receiving (or cradling) on the left, never ask them
-  // to hold the right paddle. A real counterstroke ends this one hand-off.
-  if(p.flips.length)catchingReturn=false;
   tick(run,STEP,p.state.ball.mode);
   if(run.phase==='playing'){
     activeTime+=STEP;
     meter?.step(contacts,p.flips);
     if(guide){
-      input.blockTutor=run.lit===7||run.bloomTime>0||run.charged;
+      input.blockTutor=run.lit===7||run.bloomTime>0||run.charged||!!run.seed||!!run.receiving;
       hint=guide.step(p.state,input,contacts,p.flips);
     }
   }
-  for(const e of contacts){
-    if(e.type==='rail_exit')catchingReturn=true;
-    if(e.type==='drain'||e.type==='rescue'||e.type==='vine')catchingReturn=false;
+  for(const e of scoringOrder(run,contacts,p.flips)){
     const gain=run.score;
     const extras=applyHit(run,e);
-    post({...e,points:run.score-gain});
+    if(e.type!=='active_flip')post({...e,points:run.score-gain});
     for(const additional of extras){meter?.bonus(additional);post(additional);}
     if(extras.some(ev=>ev.type==='open')){
       hint=guide?.clear();
@@ -417,7 +419,7 @@ function step(){
     else if(e.type==='pull')show('磁花牵引 · 踏上左坡',1.1,3);
     else if(e.type==='ramp'&&(!polish||run.lit!==7))show('琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);
-    else if(e.type==='magnet')show('磁花回弹',.72,1);
+    else if(e.type==='magnet'&&!e.cradle)show('磁花回弹',.72,1);
     if(e.type==='drain'){
       if(guide)hint=guide.clear();
       if(run.phase==='ready'){
@@ -435,6 +437,8 @@ function draw(dt){
     time,dt,hint:drill?null:hint,phase:phase(),ball,angles,...held,power,drill,
     // The physical vine stays visible while launch protection takes precedence.
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
+    seed:drill?null:run.seed,receiving:drill?null:run.receiving,
+    magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
     polish,heartOpen:polish&&lit===7?1-run.opening/HEART.opening:0,
     lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches
   },events);

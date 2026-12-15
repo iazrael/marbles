@@ -107,3 +107,17 @@ test('open iris contracts concentric rings; reduced motion holds a static border
   assert.deepEqual(rings(.15,{reducedMotion:true}),rings(.35,{reducedMotion:true}));
   assert.ok(rings(.15,{reducedMotion:true}).length>0);
 });
+
+test('coil seed arcs from the crown to the actual strike; vine never flashes the coil',()=>{
+  const terminal=[807,426], k=recorder(()=>terminal);
+  for(const source of ['coil','vine']){
+    k.add({type:'seed',source,x:695,y:557},0);
+    const strokes=k.draw(.12);
+    const lines=strokes.filter(([op])=>op==='moveTo'||op==='lineTo');
+    if(source==='coil'){
+      assert.deepEqual(lines[0],['moveTo',...terminal]);
+      assert.deepEqual(lines.at(-1),['lineTo',695,597]);
+    }else assert.equal(lines.length,0);
+    assert.deepEqual(k.draw(.35),[]);
+  }
+});

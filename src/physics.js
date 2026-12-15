@@ -59,6 +59,8 @@ export function createPhysics({observe=false,polish=false}={}) {
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
+  let heldTime;
+  function cancelHold(){heldTime=0;state.magnetReady=false;}
   const flips=[],struck=[false,false],armed=[false,false],down=[false,false];
   const quietUntil = Object.create(null);
   let path, travel, speed, release, nextNode, entryX, entryY, returnAge;
@@ -71,6 +73,7 @@ export function createPhysics({observe=false,polish=false}={}) {
     for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
     flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
     direct=-1;aperture=lipReady=heartArmed=false;
+    cancelHold();
     time=magnetUntil=0; vineUsed=false; assistedAt=-10;
     for (const key in quietUntil) delete quietUntil[key];
     resetDwell();
@@ -83,6 +86,7 @@ export function createPhysics({observe=false,polish=false}={}) {
     const evt = {type,x:ball.x,y:ball.y,strength:unit(strength)};
     if (i!==undefined) evt.i=i;
     events.push(evt);
+    return evt;
   }
 
   function startPath(mode, curve, velocity=0, power=0) {
@@ -214,7 +218,7 @@ export function createPhysics({observe=false,polish=false}={}) {
         if(aperture)heartArmed=true;
       }
       struck[i]=true;
-      flips.push({type:'active_flip',slot:events.length,i,position:s/f.len});
+      flips.push({type:'active_flip',slot:events.length,i,position:s/f.len,x:ball.x,y:ball.y});
     }
     if (close>160) emit('flipper',close/2200,i,0.085);
   }
@@ -323,11 +327,21 @@ export function createPhysics({observe=false,polish=false}={}) {
         (ball.x-magnet.x)**2+(ball.y-magnet.y)**2 < (magnet.r+0.5*R)**2) {
       direct=-1;
       magnetUntil=time+2.65;
-      const bias=clamp(ball.vx/1500,-1,1);
-      const drive=clamp(-ball.vy/900,0,1);
-      ball.vx=-860-420*drive+120*bias;
-      ball.vy=-205-385*drive-180*bias;
-      emit('magnet');
+      const hit=emit('magnet');
+      if(state.magnetReady){
+        // A shallow ballistic skip off the opposite side rail. Account for
+        // drag/gravity over ~0.6s, never track or magnetize the paddle.
+        ball.vx=(105-ball.x)*(1/.6+.04);
+        ball.vy=(830-ball.y)*(1/.6+.04)-419;
+        lipReady=false;
+        hit.cradle=true;
+        cancelHold();
+      }else{
+        const bias=clamp(ball.vx/1500,-1,1);
+        const drive=clamp(-ball.vy/900,0,1);
+        ball.vx=-860-420*drive+120*bias;
+        ball.vy=-205-385*drive-180*bias;
+      }
     }
     if (ball.y>=vine.y && hasVine && input.shield && !vineUsed && ball.vy>0) {
       // Arc over the flipper tips to the side return, below the ramp.
@@ -369,11 +383,17 @@ export function createPhysics({observe=false,polish=false}={}) {
     hasCoil=!!input.modules?.includes('coil');
     hasMagnet=!!input.modules?.includes('magnet');
     hasVine=!!input.modules?.includes('vine');
+    // Only deliberate holds divert a shot. A tap (even in one-hand mode)
+    // preserves the original ramp route. Cooldown never shows a false cue.
+    if(polish&&hasMagnet&&input.left&&ball.mode!=='ready'){
+      heldTime=Math.min(.18,heldTime+Math.min(seconds,1/15));
+    }else cancelHold();
     // At 120 Hz the worst relative translation of tip + moving ball is
     // < 12px per substep: well below R. Never fast-forward an unbounded dt.
     const count=Math.ceil(Math.min(seconds,1/15)*360), dt=Math.min(seconds,1/15)/count;
     for (let n=0; n<count; n++) {
       time+=dt;
+      state.magnetReady=heldTime>=.18&&time>magnetUntil;
       moveFlippers(dt,input);
       if (ball.mode==='ready') ball.y=LAUNCH.y+48*unit(input.power);
       else if (ball.mode==='free') free(dt,input);
@@ -385,5 +405,5 @@ export function createPhysics({observe=false,polish=false}={}) {
   }
 
   park();
-  return { state, park, launch, step, flips };
+  return { state, park, launch, step, flips, cancelHold };
 }

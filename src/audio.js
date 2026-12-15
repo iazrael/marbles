@@ -129,7 +129,12 @@ export function createSound(startMuted = false) {
         impulse(x,[[850,.086,.24,114,'triangle'],[2120,.043,.23,310]],[3370,.18,.18,.6]);
         if (type==='discharge') bell(x,1174.66,.13,.8,.05);
         break;
+      case 'seed':
+        if(e.source==='vine')bell(x,739.99,.10,.43);
+        else impulse(x,[[490,.1,.22,1750,'triangle']],[2600,.073,.14]);
+        break;
       case 'magnet':
+        if(e.cradle){bell(x,554.36,.10,.45);bell(217,369.99,.09,.52,.13);break;}
         impulse(x,[[247,.108,.48,990],[332,.09,.29,498]]); break;
       case 'vine': case 'save':
         [294,440,587.33].forEach((f,i)=>bell(x,f,.126,.68,i*.06)); break;

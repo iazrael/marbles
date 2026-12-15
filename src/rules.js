@@ -10,9 +10,9 @@ const CHAIN_TIME = 2.5;
 const LIGHT_TIME = .92;
 
 export const POLISHED_PARTS = {
-  coil: {...PARTS.coil, effect:'带电撞柱，点亮所有灯'},
-  magnet: {...PARTS.magnet, effect:'向左弹球，吸回擦坡球', hint:'朝左坡打，磁花能接住擦边球'},
-  vine: {...PARTS.vine, effect:'救球一次，送回右板', hint:'救球藤回送时，按住右板接球'},
+  coil: {...PARTS.coil, effect:'击球撞柱，撞灯补一盏'},
+  magnet: {...PARTS.magnet, effect:'按住左侧，入花送左板', hint:'入花前按住左侧，可在左板托球'},
+  vine: {...PARTS.vine, effect:'救回反击，撞灯补一盏', hint:'救球藤回送时，按住右板接球'},
 };
 
 export function canHitHeart(s) {
@@ -21,7 +21,7 @@ export function canHitHeart(s) {
 
 export function newRun({polish=false}={}) {
   return {
-    ...(polish?{polish:true,opening:0}:{}),
+    ...(polish?{polish:true,opening:0,seed:null,canPrime:false,receiving:null}:{}),
     phase: 'ready', score: 0, number: 1, modules: [], shield: false,
     lit: 0, bestLit: 0, charged: false, blooms: 0, streak: 0, bestStreak: 0,
     chainTime: 0, bloomTime: 0, saver: true, protection: 0, rampCount: 0, discharges: 0,
@@ -68,7 +68,25 @@ export function tick(s, dt, mode) {
   s.bloomTime=Math.max(0,s.bloomTime-dt);
   if(s.opening>0)s.opening=Math.max(0,s.opening-dt);
 }
+// An upstroke can be real even when the rubber sound is on cooldown.
+// The solver records its slot among physical contacts. Use it for both live
+// play and offline replay; do not count it as another scored or audible hit.
+export function scoringOrder(s, contacts, flips) {
+  if (!s.polish || !flips.length) return contacts;
+  const ordered=contacts.slice();
+  for(let i=flips.length-1;i>=0;i--)ordered.splice(flips[i].slot,0,flips[i]);
+  return ordered;
+}
+function clearPowers(s) {
+  s.seed=s.receiving=null;s.canPrime=false;
+}
+function prime(s,source,e,out) {
+  if(s.seed||s.charged||s.lit===7)return;
+  s.seed=source;
+  out.push({type:'seed',source,x:e.x,y:e.y});
+}
 function drain(s, out) {
+  if(s.polish)clearPowers(s);
   s.charged = false;
   s.chainTime = s.streak = s.bloomTime = 0;
   s.exitingLauncher=false;
@@ -90,10 +108,31 @@ export function applyHit(s, e) {
   if (s.phase !== 'playing') return out;
   if (e.type==='drain') { drain(s,out); return out; }
   if (e.type==='heart' && canHitHeart(s)) {
+    clearPowers(s);
     s.blooms++;s.lit=0;s.bloomTime=LIGHT_TIME;s.score+=3000;
     return [{type:'bloom',x:HEART.x,y:HEART.y,points:3000,heart:true}];
   }
-  if (e.type==='vine') { s.shield=false; return out; }
+  if (s.polish && e.type==='active_flip') {
+    s.canPrime=s.lit!==7 && !s.charged && !s.seed && s.modules.includes('coil');
+    if(s.receiving==='vine'){
+      s.canPrime=false;
+      prime(s,'vine',e,out);
+    }
+    s.receiving=null;
+    return out;
+  }
+  if (e.type==='vine') {
+    if(s.polish&&s.shield){
+      s.receiving='vine';
+      s.canPrime=false;
+    }
+    s.shield=false;return out;
+  }
+  if(s.polish){
+    if(e.type==='rail_exit')s.receiving='rail';
+    if(e.type==='magnet')s.receiving=e.cradle?'magnet':null;
+    if(e.type==='rescue')s.receiving=null;
+  }
   if (e.type==='rescue') { s.rescueCount++; return out; }
   if (!['bumper','coil','magnet','ramp'].includes(e.type)) return out;
   if (e.type==='bumper' && ![0,1,2].includes(e.i)) return out;
@@ -101,14 +140,15 @@ export function applyHit(s, e) {
   s.chainTime=CHAIN_TIME;
   s.bestStreak=Math.max(s.streak,s.bestStreak);
   let base = 150, discharge = false;
-  const before=s.lit;
+  const before=s.lit, seed=s.seed;
   const gathering=!s.polish||before!==7;
   if (e.type==='ramp') {
+    if(s.polish)clearPowers(s);
     base=350; s.charged=gathering; s.rampCount++;
   } else if (e.type==='bumper') {
     base=100;
     s.lit|=(1<<e.i);
-    if (s.charged && gathering) {
+    if ((s.charged||seed) && gathering) {
       // Neighbour clockwise, skipping anything already lit. The pulse is a bonus,
       // not an extra bumper contact or combo step.
       for (const n of [1,2]) {
@@ -120,6 +160,9 @@ export function applyHit(s, e) {
   } else if (e.type==='coil' && s.charged && gathering) {
     s.lit = 7;
     discharge=true;
+  } else if (s.polish && e.type==='coil' && s.canPrime) {
+    s.canPrime=false;
+    prime(s,'coil',e,out);
   }
   const lit=leafCount(s.lit);
   s.bestLit=Math.max(s.bestLit,lit);
@@ -127,12 +170,14 @@ export function applyHit(s, e) {
   if (discharge) {
     s.charged=false;
     s.discharges++;
-    base+=500;
+    if(!seed) base+=500; // The one-lamp relay is not a full ramp discharge.
+    if(s.polish)clearPowers(s);
     // Send only the new lamp bits to the effect; never imply an ignored hit.
-    out.push({type:'discharge',x:e.x,y:e.y,lamps:s.lit&~before,source:e.type});
+    out.push({type:'discharge',x:e.x,y:e.y,lamps:s.lit&~before,source:e.type,...(seed?{seed}:{})});
   }
   s.score+=base*s.streak;
   if (s.polish && before!==7 && s.lit===7) {
+    clearPowers(s);
     s.opening=HEART.opening;
     out.push({type:'open',x:HEART.x,y:HEART.y});
   } else if (!s.polish && s.lit===7) {

@@ -22,13 +22,15 @@ export const DRAIN = {x:524, y:1290}; // 完成漏球判断；藤蔓触发线在
 A: src/physics.js -> export function createPhysics()
  const p = createPhysics(); // 已上膛
  p.park()  -> void          // 新球就位、清动量、挡板回落；不能重置计分/机关
+ p.cancelHold() -> void    // 松开左板 / 暂停 / 失焦时重置磁花分流预备，不改变球路
  p.launch(power) -> void    // power 归一化 0..1，仅 ready 有效，轻点也能出轨；不发事件（C 发 launch）
  p.step(STEP, input) -> Event[] // 每步按先后发一次，空为 []；未发射时也可 step，drained 不重发
- p.state -> {ball:{x,y,vx,vy,mode,progress}, angles:[left,right]}
+ p.flips -> {type:'active_flip',slot,i,position,x,y}[] // 真上挥接触；slot 为它之前的同一步事件数
+ p.state -> {ball:{x,y,vx,vy,mode,progress}, angles:[left,right],magnetReady:boolean}
    mode: 'ready'|'launch'|'free'|'ramp'|'return'|'drained'，progress 轨道进度 0..1，坐标实时有效
    input: {left:boolean,right:boolean,power:number,modules:string[],shield:boolean,heart?:boolean,returnRail?:boolean}
    modules: 'coil' | 'magnet' | 'vine' 的已装配列表，可共存；shield 仅指本球藤蔓救球尚可用
-   Event: {type:string,x:number,y:number,i?:number,strength?:number}
+   Event: {type:string,x:number,y:number,i?:number,strength?:number,cradle?:boolean} // cradle 仅标记磁花低抛
    type = 'bumper'(必须 i=0/1/2)|'wall'|'flipper'(i=0/1)|'ramp'(刚入口即且只发一次)
         |'coil'|'magnet'|'vine'(救球成功)|'drain'(过截止线一次)|'rescue'(卡球低频自救)|'heart'(开芯后的有效挡板击球从任意方向入圈)|'pull'(磁花补救，无分)
         |'rail_exit'(首次盛放的回流轨出口，无分；仅正赛与回放显式允许 returnRail)
@@ -43,10 +45,11 @@ B: src/render.js -> export async function createRenderer(canvas)
    phase:'ready'|'playing'|'choice'|'over'|'paused',
    ball:{x,y,vx,vy,mode,progress}, angles:[left,right], // p.state 中同名字段
    left:boolean,right:boolean,power:number,modules:string[],shield:boolean, // input 同名字段
+   seed:'coil'|'vine'|null, receiving:'magnet'|'vine'|'rail'|null, magnetReady:boolean, // 正赛
    charged:boolean, lit:number, blooms:number, reducedMotion:boolean // lit=三位 bitmask 第 i 位对应花钮 i
  }
  B 还收到 C 产生的事件（同 Event 并可附 module/points）：
- 'launch' | 'grow' (module:'coil'|'magnet'|'vine',x,y) | 'discharge' (lamps: 本次新点亮的花灯 bitmask, source: 命中的机关) | 'bloom'
+ 'launch' | 'seed' (source:'coil'|'vine') | 'grow' (module:'coil'|'magnet'|'vine',x,y) | 'discharge' (lamps: 本次新点亮的花灯 bitmask, source: 命中的机关) | 'bloom'
  | 'open' (铜瓣展开) | 'save' (开球保护) | 'reset' (整局重置时清粒子)。所有事件均有 x,y。
  B 只画球台/机关/球/挡板/发射器/场景光影/局内特效。HUD、控件、提示、数字计分、声音全归 C。
 C: index.html / style.css / src/main.js / src/rules.js / src/audio.js。唯一持有循环与局状态。

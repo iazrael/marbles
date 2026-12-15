@@ -7,7 +7,7 @@ const clamp=u=>Math.max(0,Math.min(1,u));
 const ease=u=>1-(1-clamp(u))**3;
 const envelope=u=>Math.sin(Math.PI*clamp(u));
 const gold='#ffba52', ice='#74eaff', pearl='#fff1c6';
-const duration={launch:.36,bumper:.38,flipper:.22,ramp:1.09,discharge:.62,bloom:1.65,open:.42,pull:.46,magnet:.32,vine:.6};
+const duration={launch:.36,bumper:.38,flipper:.22,ramp:1.09,discharge:.62,bloom:1.65,open:.42,pull:.46,magnet:.32,vine:.6,seed:.32};
 const MAX_CUES=24;
 const fade=(age,start,end)=>clamp((end-age)/(end-start));
 
@@ -194,6 +194,16 @@ export function createKinetics(c,Y,light,ramp,terminal){
       if(q.type==='launch')ignition(q,age);
       else if(q.type==='bumper'||q.type==='flipper')impact(q,age);
       else if(q.type==='ramp')charge(age);
+      else if(q.type==='seed'){
+        const p=project([q.x,q.y]),u=age/.32;
+        if(q.source==='coil'&&terminal){
+          const spine=boltTrace(terminal(),p,[[.18,-11],[.34,12],[.51,-7],[.78,9]]);
+          filament(c,revealTrace(spine,ease(u*4)),4.7,fade(u,.24,1));
+        }
+        const tint=q.source==='coil'?ice:'#bdf277';
+        light(tint,...p,78,68,.62*(1-u));
+        ring(...p,27+53*ease(u),.85,0,TAU,tint,4*(1-u)+1,.74*(1-u));
+      }
       else if(q.type==='discharge'){
         // Source halo still appears on a spent target with no new lamps.
         const source=q.source==='coil'&&terminal?terminal():project([q.x,q.y]);

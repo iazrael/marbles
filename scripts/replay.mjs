@@ -45,12 +45,13 @@ export function replay({launches,choices=[]}, {
       const contacts=p.step(STEP,controls);
       logic.tick(game,STEP,p.state.ball.mode);
       meter?.step(contacts,p.flips);
-      controls.blockTutor=game.lit===7||game.bloomTime>0||game.charged;
+      controls.blockTutor=game.lit===7||game.bloomTime>0||game.charged||!!game.seed||!!game.receiving;
       const hint=guide?.step(p.state,controls,contacts,p.flips);
-      for(const e of contacts){
+      const ordered=logic.scoringOrder?.(game,contacts,p.flips)??contacts;
+      for(const e of ordered){
         const gain=game.score;
         const extras=logic.applyHit(game,e);
-        record(n,{...e,points:game.score-gain});
+        if(e.type!=='active_flip')record(n,{...e,points:game.score-gain});
         for(const extra of extras){
           if(extra.type==='open')guide?.clear();
           meter?.bonus(extra);
