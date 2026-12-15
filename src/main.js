@@ -19,6 +19,10 @@ let oneHand=stored('oneHand','0')==='1';
 const audio=createSound(stored('muted','0')==='1');
 const params=new URLSearchParams(location.search);
 const aim=params.get('aim')==='1', observe=params.get('observe')==='1';
+const buildMode=$('buildMode');
+buildMode.textContent=aim?(observe?'瞄准＋记录':'瞄准教学'):(observe?'命中记录':'标准');
+buildMode.toggleAttribute('data-preview',aim||observe);
+
 const p=createPhysics({observe});
 const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
 let meter=newMeter(), guide=aim?createGuide():null, hint=null;
