@@ -5,7 +5,7 @@ const {mkdirSync,readFileSync}=require('node:fs');
 const {chromium}=require('playwright-core');
 const port=Number(process.env.PORT||8080);
 assert.ok(Number.isInteger(port)&&port>0&&port<=65535);
-const target='http://127.0.0.1:'+port+'/';
+const target=process.env.LEGACY_URL||'http://127.0.0.1:'+port+'/three-ball/';
 mkdirSync('qa-output',{recursive:true});
 
 async function check(browser,width,height,reduce){

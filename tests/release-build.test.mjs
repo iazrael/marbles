@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { access, cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const root = new URL('../', import.meta.url);
+const sha = 'a'.repeat(40);
+test('production ships dual ball by default and keeps the three-ball and preview editions distinct', async (t) => {
+  const dir=await mkdtemp(join(tmpdir(),'marbles-release-test-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  for (const path of ['index.html','VERSION','src','prototype','assets','style.css']) {
+    await cp(new URL(path,root),join(dir,path),{recursive:true});
+  }
+  await mkdir(join(dir,'scripts'));
+  for(const file of ['build.mjs','build-split.mjs','split-page.mjs']) {
+    await cp(new URL('scripts/'+file,root),join(dir,'scripts',file));
+  }
+  const run=(script)=>execFileSync(process.execPath,['scripts/'+script],{cwd:dir,env:{...process.env,GITHUB_SHA:sha}});
+  const read=(path)=>readFile(join(dir,path),'utf8');
+  const path='game-'+sha;
+  const version=(await read('VERSION')).trim();
+  run('build.mjs');
+  run('build-split.mjs');
+
+  const entry=await read('dist/index.html'), legacy=await read('dist/three-ball/index.html');
+  const preview=await read('dist-split/index.html');
+  assert.ok(entry.includes('data-build="'+sha+'">v'+version));
+  assert.ok(entry.includes('data-three-ball="./three-ball/"'));
+  assert.ok(entry.includes('src="./'+path+'/prototype/boot.js"'));
+  assert.match(entry,/id="launchText">开球/);
+  assert.ok(!entry.includes('试玩'));
+  assert.ok(legacy.includes('data-build="'+sha+'">v1.3.0'));
+  assert.ok(legacy.includes('src="../'+path+'/src/boot.js"'));
+  assert.ok(!legacy.includes('data-three-ball='));
+  assert.match(preview,/v1\.4 试玩/);
+  assert.ok(!preview.includes('data-three-ball='));
+  assert.ok(preview.includes('src="./prototype/boot.js"'));
+  for(const url of ['style.css','prototype/boot.js','assets/conservatory.webp','src/boot.js']) {
+    await access(join(dir,'dist',path,url));
+  }
+  for(const part of ['coil','magnet','vine']) await access(join(dir,'dist','three-ball','assets',part+'.webp'));
+});

@@ -94,6 +94,7 @@ function sheet(pause){
     const p=document.createElement('p');p.className='tip';p.textContent=tip[a.result];content.append(p);
   }
   button('retryShot','再试一球',start,!pause);
+  if(stage.dataset.threeBall) button('threeBall','三球版',()=>location.assign(stage.dataset.threeBall));
   $('sheet').focus({preventScroll:true});
 }
 function resume(){mode('playing');audio.pause(false);}
