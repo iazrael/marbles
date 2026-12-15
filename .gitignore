@@ -2,3 +2,5 @@ dist/
 *.log
 *-preview.jpg
 qa-output/
+
+dist-split/

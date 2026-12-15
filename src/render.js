@@ -144,7 +144,7 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
   c.restore();
 }
 
-export async function createRenderer(canvas,{polish=false}={}) {
+export async function createRenderer(canvas,{polish=false,overlay=null}={}) {
   const projection=polish?heartBands:bands;
   const images=Object.fromEntries(await Promise.all(layers.map(loadAsset)));
   const c=canvas.getContext('2d',{alpha:false});
@@ -482,7 +482,8 @@ export async function createRenderer(canvas,{polish=false}={}) {
     c.lineJoin='round';c.lineCap='round';
     lights(f);
     if(polish){
-      returnRail(c,Y,light,f,f.time-railExit);
+      const riding=f.companion?.mode==='return'?{...f,ball:f.companion}:f;
+      returnRail(c,Y,light,riding,f.time-railExit);
       iris(c,Y,light,f,f.time-surge);
       teaching(c,Y,light,f.hint);
     }
@@ -496,7 +497,9 @@ export async function createRenderer(canvas,{polish=false}={}) {
     }
     effects(f);
     kinetics.draw(f.time,f.reducedMotion);
+    overlay?.inlay(c,Y,light,f);
     if(!f.drill?.result?.success)silver(f);
+    overlay?.foreground(c,Y,light,f);
   }
   resize(canvas.clientWidth||W,canvas.clientHeight||H,window.devicePixelRatio||1);
   return {resize,render};

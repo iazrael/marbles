@@ -53,7 +53,7 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false}={}) {
+export function createPhysics({observe=false,polish=false,paired=false}={}) {
   const tracking=observe||polish;
   let direct,aperture,lipReady,heartArmed;
   const ball = {};
@@ -161,14 +161,21 @@ export function createPhysics({observe=false,polish=false}={}) {
       angles[i]=prev+clamp(target-prev,-delta,delta);
       // The return spring yields when a draining ball lies between the
       // underside and the guide. Never squeeze the ball through a solid wall.
-      if (!pressed && prev!==rest && ball.mode==='free' && ball.y>880 &&
-          returnBlocked(i,angles[i]-prev)) angles[i]=prev;
+      if (paired && input.follow) angles[i]=input.follow[i];
+      else if (!pressed && prev!==rest) {
+        const turn=angles[i]-prev;
+        // Paired, synchronous microsteps only: either ball can obstruct
+        // the same returning blade. Its sibling consumes this exact angle.
+        if (returnBlocked(i,turn,ball) || (paired&&input.other&&returnBlocked(i,turn,input.other)))
+          angles[i]=prev;
+      }
       omega[i]=(angles[i]-prev)/dt;
     }
   }
 
-  function returnBlocked(i,turn) {
-    const f=FLIPPERS[i], dx=ball.x-f.x, dy=ball.y-f.y;
+  function returnBlocked(i,turn,b) {
+    if(b.mode!=='free'||b.y<=880)return false;
+    const f=FLIPPERS[i], dx=b.x-f.x, dy=b.y-f.y;
     const ax=Math.cos(angles[i]), ay=Math.sin(angles[i]);
     const across=ax*dy-ay*dx, along=ax*dx+ay*dy;
     if (turn*across<=0 || along<0 || along>f.len+f.tip+R) return false;
@@ -404,6 +411,13 @@ export function createPhysics({observe=false,polish=false}={}) {
     return events;
   }
 
+  // A companion waits in the plunger state so its flippers are already
+  // synchronized before it emerges. No re-entry once in free play.
+  function releaseAt(x,y,vx,vy) {
+    if(ball.mode!=='ready')return;
+    Object.assign(ball,{x,y,vx,vy,mode:'free',progress:0});
+    resetDwell();
+  }
   park();
-  return { state, park, launch, step, flips, cancelHold };
+  return { state, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
 }
