@@ -83,6 +83,7 @@ async function check(browser,width,height,reduce){
     assert.match(await text('content'),/没接到/);
     await shot('last-miss');
     await tap('#retryShot');await advance(1);await advance(48+52);
+    assert.equal(await text('coach'),'');await shot('last-tap-cue');
     await tap('#right'); // one hand, real 4-tick minimum pulse
     await advance(53);
     assert.match(await text('goal'),/盛放/);

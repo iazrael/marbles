@@ -74,7 +74,7 @@ export function magneticLip(rx,ry,vx,vy,dt) {
 
 export function createPhysics({observe=false,polish=false}={}) {
   const tracking=observe||polish;
-  let direct,aperture,lipReady;
+  let direct,aperture,lipReady,heartArmed;
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
@@ -89,7 +89,7 @@ export function createPhysics({observe=false,polish=false}={}) {
     Object.assign(ball,{x:LAUNCH.x,y:LAUNCH.y,vx:0,vy:0,mode:'ready',progress:0});
     for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
     flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
-    direct=-1;aperture=lipReady=false;
+    direct=-1;aperture=lipReady=heartArmed=false;
     time=magnetUntil=0; vineUsed=false; assistedAt=-10;
     for (const key in quietUntil) delete quietUntil[key];
     resetDwell();
@@ -208,6 +208,7 @@ export function createPhysics({observe=false,polish=false}={}) {
         // genuine hit may arm this shot; later impulses cannot renew it.
         lipReady=hasMagnet;
         direct=aperture && armed[i] && ball.vy<0 ? i : -1;
+        if(aperture&&armed[i])heartArmed=true;
       }
       struck[i]=true;
       flips.push({type:'active_flip',slot:events.length,i,position:s/f.len});
@@ -252,16 +253,14 @@ export function createPhysics({observe=false,polish=false}={}) {
   }
 
   function crossHeart(x,y) {
-    if(direct<0)return;
-    if(!aperture||ball.vy>=0){direct=-1;return;}
-    // Continuous sweep, including a grazing chord that starts and ends
-    // outside the ring. A ball starting in the cup never scores on exit.
-    const dx=ball.x-x,dy=ball.y-y;
+    // The iris is a 360° entry sensor. A real stroke after opening arms
+    // the ball, independently of the clean-flight flag used by the magnet.
+    const dx=ball.x-x,dy=ball.y-y,dist=dx*dx+dy*dy;
     const rx=x-HEART.x,ry=y-HEART.y;
-    if(rx*rx+ry*ry<=HEART.r**2){direct=-1;return;}
-    const u=unit(-(rx*dx+ry*dy)/(dx*dx+dy*dy));
+    if(!dist||rx*rx+ry*ry<=HEART.r**2)return; // no score on exit
+    const u=unit(-(rx*dx+ry*dy)/dist);
     if((rx+u*dx)**2+(ry+u*dy)**2<=HEART.r**2){
-      direct=-1;emit('heart');
+      direct=-1;heartArmed=false;emit('heart');
     }
   }
 
@@ -280,7 +279,8 @@ export function createPhysics({observe=false,polish=false}={}) {
     ball.vx*=damp; ball.vy=ball.vy*damp+GRAVITY*dt;
     const startX=ball.x,startY=ball.y;
     ball.x+=ball.vx*dt; ball.y+=ball.vy*dt;
-    if(direct>=0)crossHeart(startX,startY);
+    if(direct>=0&&ball.vy>=0)direct=-1;
+    if(heartArmed)crossHeart(startX,startY);
 
     // Capture only a directed shot entering the glass mouth. A ball dropping
     // down the side guide rolls past it, rather than scoring by proximity.
@@ -355,7 +355,7 @@ export function createPhysics({observe=false,polish=false}={}) {
     events=[];
     if (!(seconds>0) || !Number.isFinite(seconds) || ball.mode==='drained') return events;
     aperture=polish&&input.heart===true;
-    if(!aperture)direct=-1;
+    if(!aperture){direct=-1;heartArmed=false;}
     hasCoil=!!input.modules?.includes('coil');
     hasMagnet=!!input.modules?.includes('magnet');
     hasVine=!!input.modules?.includes('vine');

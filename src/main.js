@@ -110,7 +110,6 @@ function endControl(id,cancel=false){
   // Mobile Safari can require the ending touch to unlock an AudioContext.
   if(!cancel&&(id===charge||keys.has(id)))audio.unlock();
   if(id===charge){ if(cancel) setCharge(false); else launchBall(getPower()); }
-  if(cancel && keys.has(id))drill?.invalidate();
   if(cancel && !drill && keys.has(id) && polish && guide)hint=guide.clear();
   if(keys.delete(id)){
     syncKeys();
@@ -122,7 +121,6 @@ function endControl(id,cancel=false){
 }
 function pressPad(id,side){
   if(!gameOn()||keys.has(id)||(drill&&!drill.acceptsPad))return;
-  if(keys.size)drill?.invalidate();
   keys.set(id,side);syncKeys();
   if(run.phase==='playing')didUseBoard=true;
 }
@@ -220,10 +218,9 @@ function pauseGame(){
     // Pause normally freezes the last canvas; erase any residual engravings.
     draw(0);
   }
-  drill?.invalidate();
   const current=drill??run;
   previousPhase=current.phase; current.phase='paused'; audio.pause(true);
-  const lesson=polish?'点亮三灯，再用挡板直击金色机心。':'打亮三盏花灯，让温室盛放。';
+  const lesson=polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet(drill?'练习暂停':'已暂停',
     '<button id="continue" class="metal">继续'+(drill?'练习':'游戏')+'</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
@@ -288,7 +285,7 @@ function summary(){
   const stats=run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===7?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
   const tip=available?'差最后一拍。练习用固定来球，不计分。':run.blooms
    ?'再种一种机关，试试不同的球路。'
-   :polish&&run.lit===7?'三灯已齐。下一次，用挡板把球直接打进金色花心。'
+   :polish&&run.lit===7?'三灯已齐。下一次，用挡板把球打进金色花心。'
    :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
    :run.modules.includes('coil')?'让蓄电的球撞到引雷柱，一次点亮三灯。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
   openSheet(run.blooms?'温室盛放':'雨歇了',
@@ -342,9 +339,9 @@ function hud(){
   stage.toggleAttribute('data-drill',!!drill);
   if(drill){
     const won=drill.result?.success;
-    put('goal',won?'直击成功 · 温室盛放':'用挡板直击金色机心');
-    put('chain',won?'一拍命中':drill.result?'这一拍未中':drill.preview?'准备接球':'看准中线');
-    put('coach',drill.result?'练习不计分':oneHand?'银球过中线，点任意侧':'银球过中线，点左半屏');
+    put('goal',won?'温室盛放':'');
+    put('chain',won?'一拍命中':drill.result?'这一拍未中':drill.preview?'准备接球':'');
+    put('coach',drill.result?'练习不计分':'');
     if(feedbackUntil&&time>feedbackUntil)silence();
     return;
   }
@@ -372,7 +369,7 @@ function hud(){
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
     put('coach',heart?''
-      :polish&&run.bloomTime?'直击成功 · 温室盛放'
+      :polish&&run.bloomTime?'金心命中 · 温室盛放'
       :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
       :hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板，早拍打灯，晚拍上坡'
       :polish&&charged?'瞄准发光目标'

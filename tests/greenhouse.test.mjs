@@ -181,3 +181,34 @@ test('heart circumference coincides with ball-centre sensing circle throughout p
     }
   }
 });
+
+function approachFrom(angle,{armed=true,interrupt=false,inside=false}={}){
+  const p=createPhysics({polish:true});
+  p.launch(0);
+  let strike=false;
+  for(let t=-184;t<65;t++){
+    p.step(STEP,{left:armed&&t>=51&&t<55,heart:true});
+    if(p.flips.length){strike=true;break;}
+  }
+  assert.equal(strike,armed);
+  if(interrupt)p.step(STEP,{heart:false});
+  const {ball}=p.state,dx=Math.cos(angle),dy=Math.sin(angle),distance=inside?20:HEART.r+33;
+  Object.assign(ball,{x:HEART.x+dx*distance,y:HEART.y+dy*distance,
+    vx:dx*(inside?1300:-1300),vy:dy*(inside?1300:-1300),mode:'free'});
+  const events=[];
+  for(let i=0;i<20;i++)events.push(...p.step(STEP,{heart:true}));
+  return events.filter(e=>e.type==='heart').length;
+}
+
+test('a real post-open strike arms entry from every angle, including from above',()=>{
+  for(let angle=0;angle<Math.PI*2;angle+=Math.PI/8)
+    assert.equal(approachFrom(angle),1,'entry angle '+angle);
+});
+
+test('entry needs a fresh strike after opening, never a passive pass or exit',()=>{
+  for(const angle of [0,Math.PI*1.5,Math.PI*.5]){
+    assert.equal(approachFrom(angle,{armed:false}),0);
+    assert.equal(approachFrom(angle,{interrupt:true}),0);
+    assert.equal(approachFrom(angle,{inside:true}),0);
+  }
+});

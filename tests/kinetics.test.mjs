@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boltTrace, revealTrace, coilCorona, coilPin, coilWidth } from '../src/electric.js';
 import { createKinetics } from '../src/kinetics.js';
-import { BUMPERS,SOCKETS } from '../src/contract.js';
+import { iris } from '../src/iris.js';
+import { BUMPERS,SOCKETS,HEART } from '../src/contract.js';
 
 function recorder(terminal){
   let depth=0, ink=[];
@@ -85,4 +86,24 @@ test('heart, vine and magnet cues have finite paths, bounded lifetime and reduce
     assert.deepEqual(k.draw(1.12,true),[]);
     assert.deepEqual(k.draw(1.14),[]);
   }
+});
+
+test('open iris contracts concentric rings; reduced motion holds a static border',()=>{
+  function rings(time,{reducedMotion=false,heartOpen=1,phase='playing'}={}){
+    const radii=[], arc=(_x,_y,r)=>{if(r>HEART.r+12)radii.push(r);};
+    const grad=()=>({addColorStop(){}});
+    const c=new Proxy({arc,createLinearGradient:grad,createRadialGradient:grad},{
+      get(target,key){return target[key]??(()=>{});}
+    });
+    iris(c,y=>y,()=>{},{time,heartOpen,reducedMotion,phase,lit:7},-1);
+    return radii;
+  }
+  const a=rings(.15),b=rings(.35);
+  assert.ok(a.length>=2);
+  assert.equal(b.length,a.length);
+  assert.ok(b.every((r,i)=>r<a[i]));
+  assert.deepEqual(rings(.15,{heartOpen:.83}),[]);
+  assert.deepEqual(rings(.15,{phase:'paused'}),[]);
+  assert.deepEqual(rings(.15,{reducedMotion:true}),rings(.35,{reducedMotion:true}));
+  assert.ok(rings(.15,{reducedMotion:true}).length>0);
 });

@@ -66,7 +66,7 @@ function softSprite(tint){
 const rampDots=[[243,700],[182,662],[119,604],[96,525],[111,462],[152,401],[236,356],[285,314],[298,273],[295,224],[326,194],[415,164],[540,151],[632,153],[687,170],[712,193]];
 const metal=['#271b11','#be7e3b','#ffe9aa','#805123','#311f14','#aa7f42','#ffdb95','#42250d'];
 const pearlescent=['#836743','#efdcba','#fff8e6','#e8d2b5','#ddccb6','#a57844'];
-function bat(c,spec,angle,y,lit,hint){
+function bat(c,spec,angle,y,lit,hint,tapCue){
   const flip=spec.x>W/2, len=spec.len;
   // A depth stack parallel to the table normal, not to the rotating bat.
   function outline(inset) {
@@ -108,6 +108,18 @@ function bat(c,spec,angle,y,lit,hint){
         for(let n=1;n<4;n++)path(c,[[x+w*n/4-3,9],[x+w*n/4+3,-9]],active?'#bd721c':'#a46b3a',3);
       }
     }
+  }
+  if(tapCue){
+    // A short inset on the board itself signals when to tap. No prediction
+    // or plane-spanning path, and the silver ball is still painted last.
+    const near=len*.56, tip=len*.98;
+    const warm=c.createLinearGradient(near,0,tip,0);
+    warm.addColorStop(0,'#a46b3a00');
+    warm.addColorStop(.24,'#a46b3a');
+    warm.addColorStop(1,'#894413');
+    c.fillStyle=warm;c.fillRect(near,-32,len-near+32,64);
+    path(c,[[near+11,7],[near+28,-4],[tip,-4]],'#ffec8e',6);
+    path(c,[[near+28,-9],[tip-10,-9]],'#fffde3',2.5);
   }
   c.restore();
   oval(c,0,0,30,27,stops(c.createLinearGradient(-22,-9,22,9),metal),'#342616',2);
@@ -423,29 +435,6 @@ export async function createRenderer(canvas,{polish=false}={}) {
     oval(c,x,y,R,R,null,charged?'#76fbff':'#f9f4d9cd',charged?2.9:1.5);
     c.restore();
   }
-  function practiceMarks({drill,ball}){
-    c.save();
-    if(drill.result){
-      // Retain measured samples, mapped with the live table. No extrapolation.
-      const trace=drill.trace.map(([x,y])=>[x,Y(y)]);
-      trace.push([ball.x,Y(ball.y)]);
-      path(c,trace,'#1d170fcc',10);
-      path(c,trace,'#ffe2a8',4);
-      for(let i=trace.length-5;i>=0;i-=5)oval(c,...trace[i],5,5,'#fff3c8','#784627',2);
-    }else if(drill.acceptsPad||drill.preview){
-      // Two small copper notches straddle the incoming path at the centre
-      // seam. The cue is static: no predicted line or simulated timing.
-      const x=W/2, y=Y(1026);
-      for(const sign of [-1,1]){
-        const tip=y+sign*37, base=tip+sign*18;
-        path(c,[[x-14,base],[x,tip],[x+14,base]],'#352114',6,'#ffd280');
-        path(c,[[x-10,base],[x,tip+sign*4],[x+10,base]],'#fff3bf',3);
-      }
-      const f=FLIPPERS[0];
-      light('#ffbc49',f.x+f.len*.74,Y(f.y)+54,143,60,.55);
-    }
-    c.restore();
-  }
   function render(f,events=[]){
     ingest(f,events);
     c.setTransform(1,0,0,1,0,0);
@@ -459,8 +448,10 @@ export async function createRenderer(canvas,{polish=false}={}) {
     }
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
-    for(let i=0;i<2;i++)bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),i===0?f.left:f.right,f.hint);
-    if(f.drill&&!f.drill.result?.success)practiceMarks(f);
+    for(let i=0;i<2;i++){
+      const left=i===0;
+      bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue);
+    }
     effects(f);
     kinetics.draw(f.time,f.reducedMotion);
     if(!f.drill?.result?.success)silver(f);

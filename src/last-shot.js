@@ -8,16 +8,18 @@ export function canPractice(s){
 }
 
 const noInput={heart:true,left:false,right:false};
-const contactLimit=96, flightLimit=96;
+const contactLimit=96, flightLimit=240;
+// Measured from the deterministic left-paddle input sweep at a 4-tick tap.
+const cueStart=43, cueEnd=63;
 const obstacle=new Set(['wall','ramp','bumper','rescue']);
 const hint={
-  heart:'左板直击金心。再打一次，记住这一拍。',
-  right:'球从金心右边掠过。瞄准金心，别借墙反弹。',
-  left:'球从金心左边掠过。瞄准金心，别借墙反弹。',
-  ramp:'球进了左坡。下一拍要从挡板直达金心。',
-  obstacle:'球先碰到了障碍。下一拍别借墙反弹。',
-  missed:'没接到球。银球越过中线时，点左半屏。',
-  indirect:'这一拍没有直中。用挡板向上直击金心。'
+  heart:'金心命中。再打一次，记住这一拍。',
+  right:'球从金心右边掠过。下次试试左挡板亮起时再按。',
+  left:'球从金心左边掠过。下次试试左挡板亮起时再按。',
+  ramp:'球进了左坡，没有进入金心。',
+  obstacle:'球反弹后没进金心。',
+  missed:'没接到球。等左挡板亮起再按。',
+  indirect:'这一拍没有打进金心。'
 };
 
 export function createLastShot({retry=false,reduced=false}={}){
@@ -28,23 +30,18 @@ export function createLastShot({retry=false,reduced=false}={}){
   for(let i=0;i<184;i++)p.step(STEP,noInput);
   const {ball}=p.state;
   const shot={
-    phase:'playing',state:p.state,preview:retry?48:84,step,trace:[],result:null,
-    invalidate(){calibrated=false;},
-    get acceptsPad(){return this.phase==='playing'&&!this.preview&&!this.result&&!strike;}
+    phase:'playing',state:p.state,preview:retry?48:84,step,result:null,
+    get acceptsPad(){return this.phase==='playing'&&!this.preview&&!this.result&&!strike;},
+    get tapCue(){return this.acceptsPad&&!tapped&&elapsed>=cueStart&&elapsed<=cueEnd;}
   };
-  let elapsed=0,strike=null,settle=0,calibrated=true,press=-1,down=false,crossing=null;
+  let elapsed=0,strike=null,settle=0,tapped=false,crossing=null,deflection=null;
   function finish(reason,contacts){
     const success=reason==='heart';
-    let message=hint[reason];
+    const message=hint[reason];
     if(success){
-      // Same centre, lighting, chime and petals as a real direct strike;
+      // Same centre, lighting, chime and petals as a scoring strike;
       // no points event and no further game logic, even during the flourish.
       contacts.push({type:'bloom',x:HEART.x,y:HEART.y,heart:true});
-      if(strike.i===1)message='右板直击金心。再打一次，记住这一拍。';
-    }else if(calibrated && strike?.i===0 && reason==='right' && press>=40 && press<=42){
-      message='球偏右了。下次等球再靠近左板一点。';
-    }else if(calibrated && strike?.i===0 && reason==='left' && press>=63 && press<=68){
-      message='球偏左了。下次在球刚过中线时早一点弹。';
     }
     shot.result={reason,success,message};
     settle=success?(reduced?90:210):54;
@@ -55,38 +52,28 @@ export function createLastShot({retry=false,reduced=false}={}){
     if(shot.preview){shot.preview--;return [];}
     if(shot.result){if(--settle===0)shot.phase='over';return [];}
     const t=elapsed++, x=ball.x,y=ball.y;
-    if((left||right)&&!down){
-      if(press!==-1||!left)calibrated=false;
-      press=t;
-    }
-    down=left||right;
+    if(left||right)tapped=true;
     const contacts=p.step(STEP,{left,right,heart:true});
-    shot.trace.push([x,y]);
-    if(shot.trace.length>48)shot.trace.shift();
 
-    // Commands are not contacts; impacts can be silent. Only one upswing is
-    // allowed. A held paddle may finish its stroke after the first hit.
+    // An attempt teaches one strike, but its actual rebounds stay live.
+    // Check the swept contact before an incidental second touch in this tick.
+    if(contacts.some(e=>e.type==='heart'))return finish('heart',contacts);
     if(p.flips.length){
       if(strike||p.flips.length>1)return finish('indirect',contacts);
-      strike={at:t,i:p.flips[0].i};
+      strike={at:t};
     }
     if(!strike){
       if(elapsed>=contactLimit||ball.mode==='drained')return finish('missed',contacts);
       return contacts;
     }
-    // The original continuous sweep is the only authority for winning.
-    // A coarse crossing is evidence for coaching on a miss, never a goal.
-    if(contacts.some(e=>e.type==='heart'))return finish('heart',contacts);
-    const deflection=contacts.find(e=>obstacle.has(e.type));
-    if(deflection)return finish(deflection.type==='ramp'?'ramp':'obstacle',contacts);
+    const rebound=contacts.find(e=>obstacle.has(e.type));
+    if(rebound&&!deflection)deflection=rebound.type==='ramp'?'ramp':'obstacle';
     if(y>HEART.y&&ball.y<=HEART.y){
       const dx=x+(ball.x-x)*(y-HEART.y)/(y-ball.y)-HEART.x;
-      // A grazing shot can STILL enter on the far half of the circle.
-      // Remember the side, but do not adjudicate until it has cleared.
       if(Math.abs(dx)>HEART.r)crossing=dx<0?'left':'right';
     }
-    if(ball.y<HEART.y-HEART.r||ball.mode==='drained'||t-strike.at>=flightLimit||ball.vy>=0){
-      return finish(crossing??'indirect',contacts);
+    if(ball.mode==='drained'||t-strike.at>=flightLimit){
+      return finish(deflection??crossing??'indirect',contacts);
     }
     return contacts;
   }

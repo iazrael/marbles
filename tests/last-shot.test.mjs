@@ -17,7 +17,7 @@ function ready(options){
 }
 function attempt(start,duration=18,dual=false,options={}){
   const shot=ready(options), events=[];
-  for(let i=0;i<192&&!shot.result;i++){
+  for(let i=0;i<360&&!shot.result;i++){
     const press=i>=start&&i<start+duration;
     events.push(...shot.step({left:press,right:dual&&press}));
   }
@@ -26,7 +26,7 @@ function attempt(start,duration=18,dual=false,options={}){
   assert.equal(events.filter(e=>e.type==='heart').length,Number(shot.result.success));
   assert.equal(events.filter(e=>e.type==='bloom').length,Number(shot.result.success));
   assert.ok(events.every(e=>!('points' in e)));
-  return shot;
+  return Object.assign(shot,{events});
 }
 
 test('only a finished, fully opened non-winning greenhouse game can offer practice',()=>{
@@ -51,29 +51,41 @@ test('first/retry both reproduce the original passive right bounce without shari
   assert.deepEqual(b.state,physics.state);
 });
 
-test('true left and dual shots enter across a continuous 21-step window, not adjacent misses',()=>{
+test('the illuminated 21-tick window teaches first-pass entries on left or dual input',()=>{
+  const cue=ready(), ticks=[];
+  for(let i=0;i<90;i++){
+    if(cue.tapCue)ticks.push(i);
+    cue.step();
+  }
+  assert.deepEqual(ticks,Array.from({length:21},(_,i)=>43+i));
   for(const dual of [false,true])for(const duration of [4,8,14,18,24,48,72,96,120]){
-    for(let start=42;start<=64;start++){
+    for(let start=43;start<=63;start++){
       const shot=attempt(start,duration,dual,{reduced:dual,retry:duration===4});
-      assert.equal(shot.result.success,start>=43&&start<=63,'start '+start+', hold '+duration);
+      assert.equal(shot.result.success,true,'start '+start+', hold '+duration);
+      assert.ok(!shot.events.some(e=>['wall','ramp','bumper'].includes(e.type)));
     }
   }
   assert.ok(attempt(2,18,true).result.success); // right bat can also win
 });
 
-test('coaching uses direct travel, silent strikes and obstacles, not just tap timing',()=>{
-  assert.equal(attempt(42).result.reason,'right');
-  const late=attempt(64);
-  assert.equal(late.result.reason,'left');
-  assert.match(late.result.message,/早一点/);
-  assert.equal(attempt(74).result.reason,'ramp');
-  assert.equal(attempt(90).result.reason,'obstacle');
+test('a late entry after a rebound counts; a missed board and deflection without entry do not',()=>{
+  const late=attempt(64,4);
+  assert.equal(late.result.success,true);
+  assert.ok(late.events.findIndex(e=>e.type==='bumper')<late.events.findIndex(e=>e.type==='heart'));
+  assert.ok(late.events.some(e=>e.type==='bumper'));
+  assert.equal(attempt(66,4).result.reason,'obstacle');
+  assert.equal(attempt(74,4).result.reason,'ramp');
+  assert.equal(attempt(30,4).result.reason,'missed'); // old midpoint cue caused this
   assert.equal(attempt(0,120).result.reason,'missed');
-  const cancelled=ready();
-  cancelled.invalidate();
-  for(let i=0;i<160&&!cancelled.result;i++)cancelled.step({left:i>=64});
-  assert.equal(cancelled.result.reason,'left');
-  assert.doesNotMatch(cancelled.result.message,/早一点/);
+  const paused=ready();
+  for(let i=0;i<47;i++)paused.step();
+  assert.equal(paused.tapCue,true);
+  paused.phase='paused';
+  for(let i=0;i<90;i++){assert.equal(paused.tapCue,false);paused.step();}
+  paused.phase='playing';
+  assert.equal(paused.tapCue,true);
+  paused.step({left:true});
+  assert.equal(paused.tapCue,false);
 });
 
 test('the diagonal rim hit is detected by the sweep, not by crossing the centreline',()=>{
@@ -91,7 +103,7 @@ test('idle timeout, pause and celebration are bounded; no automatic retry or sec
     const shot=attempt(start,4,true,{reduced});
     const {result}=shot, snapshot=structuredClone(shot.state);
     assert.equal(result.success,Number.isFinite(start));
-    assert.ok(shot.trace.length>0&&shot.trace.length<=48);
+    assert.equal(shot.tapCue,false);
     shot.phase='paused';
     for(let i=0;i<400;i++)shot.step();
     shot.phase='playing';
@@ -108,6 +120,6 @@ test('idle timeout, pause and celebration are bounded; no automatic retry or sec
 
 test('a direct rim-overlap is accepted but a wider miss and a passive bounce still fail',()=>{
   assert.equal(attempt(63).result.reason,'heart');
-  assert.equal(attempt(64).result.reason,'left');
+  assert.equal(attempt(66,4).result.reason,'obstacle');
   assert.equal(attempt(Infinity).result.reason,'missed');
 });
