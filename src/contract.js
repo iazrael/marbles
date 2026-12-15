@@ -14,8 +14,8 @@ export const SOCKETS = {
 }; // 未装配时底座是可穿越的平面纹理；仅激活后产生物理效果
 export const RAMP = {x:251, y:704, r:55}; // 左坡道下口；允许物理层围绕它设置有方向的捕获扇区
 export const LAUNCH = {x:1029, y:851}; // 静止银球中心。向下蓄力最多约 48 逻辑单位，切勿移出轨道
-// Flush iris: the silver ball's centre, not its rim, must cross the aperture.
-export const HEART = {x:520, y:680, r:60, opening:.32};
+// The bright inner bevel and the swept ball-centre sensor share one radius.
+export const HEART = {x:520, y:680, r:68, opening:.32};
 export const DRAIN = {x:524, y:1290}; // 完成漏球判断；藤蔓触发线在其上方
 
 /*

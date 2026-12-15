@@ -133,7 +133,7 @@ async function check(browser,width,height,reduce){
     await flip(18);
     if(wait===54){
       await advance(48);assert.match(await text('goal'),/开启中/);await shot('opening');
-      await advance(69);assert.match(await text('goal'),/直击/);await shot('heart');
+      await advance(69);assert.equal(await text('goal'),'');assert.equal(await text('coach'),'');await shot('heart');
       await flip(18);await advance(32);
       assert.match(await text('feedback'),/盛放/);await shot('bloom');
     }else{
@@ -151,7 +151,8 @@ async function check(browser,width,height,reduce){
     await page.evaluate(n=>window.pull(n),coil?120:134.4);
     await page.keyboard.up('Space');
     await advance(coil?251:153);await flip(18);await advance(coil?157:66);
-    assert.match(await text('feedback'),coil?/机心/:/牵引/);
+    if(coil)assert.equal(await text('feedback'),'');
+    else assert.match(await text('feedback'),/牵引/);
     await shot(part);
     await advance(700);assert.equal(await phase(),'choice');await choose('vine');
     await tap('#launch');

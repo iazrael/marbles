@@ -37,12 +37,39 @@ function blade(c,i,u){
   c.restore();
 }
 
+// Rising inlaid light, not a predicted trajectory. It points into the same
+// bezel the solver uses, stays below the ball, and never pulses the screen.
+function drawHeartCue(c,Y,light,f,r){
+  const bottom=HEART.y+r;
+  const rise=235;
+  const cycle=f.reducedMotion?0:f.time*.84%1;
+  c.save();
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const u=(i+.50)/4.5;
+      const x=HEART.x+side*(29+78*u*u), y=Y(bottom+4+rise*u);
+      const phase=(cycle+i*.16)%1;
+      const pulse=f.reducedMotion?0:Math.pow(Math.sin(Math.PI*phase),6);
+      const glow=f.reducedMotion?.76:.62+.38*pulse;
+      const wing=12+u*4, lift=8+u*2;
+      c.globalAlpha=1;
+      light('#ffb343',x,y,38,26,.13+.46*pulse);
+      c.beginPath();
+      c.moveTo(x-wing,y+lift);c.lineTo(x-side*3,y-lift);c.lineTo(x+wing,y+lift);
+      c.globalAlpha=.75;c.strokeStyle='#261d12';c.lineWidth=8;c.stroke();
+      c.globalAlpha=glow;c.strokeStyle=pulse>.7?'#fff4c7':'#eab171';c.lineWidth=3.6;c.stroke();
+    }
+  }
+  c.restore();
+}
+
 export function iris(c,Y,light,f,age){
   const {x,y,r}=HEART;
   const active=f.heartOpen>0;
   const bloom=age>=0&&age<.78&&!f.reducedMotion;
   const u=active?(f.reducedMotion?Number(f.heartOpen===1):f.heartOpen):bloom?clamp((.78-age)/.36):0;
   const intensity=f.reducedMotion?1:.9+.1*Math.cos(f.time*3);
+  if(active&&u===1&&f.phase==='playing'&&!f.drill)drawHeartCue(c,Y,light,f,r);
   c.save();c.translate(x,Y(y));
   if(!u)c.globalAlpha=.79;
   const bevel=shades(c.createLinearGradient(-44,-62,47,69),metal);

@@ -358,7 +358,7 @@ function hud(){
   if(banked!==run.score||!run.score){banked=run.score;put('score',digits(banked));}
   const count=leafCount(lit);
   const heart=polish&&lit===7;
-  let goal=heart?(run.opening?'机心开启中':'用挡板直击金色机心')
+  let goal=heart?(run.opening?'机心开启中':'')
          :charged?(run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
          :run.bloomTime>0?'三灯齐亮 · 温室盛放'
          :run.saved?'开球保护 · 原球重发'
@@ -371,7 +371,7 @@ function hud(){
     put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:'雨后温室');
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
-    put('coach',heart?(run.opening?'等铜瓣展开':'向上直击，不借墙反弹')
+    put('coach',heart?''
       :polish&&run.bloomTime?'直击成功 · 温室盛放'
       :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
       :hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板，早拍打灯，晚拍上坡'
@@ -407,7 +407,7 @@ function step(){
     for(const additional of extras){meter?.bonus(additional);post(additional);}
     if(extras.some(ev=>ev.type==='open')){
       hint=guide?.clear();
-      show('三灯齐亮 · 机心开启中',HEART.opening,4,'bright');
+      silence();
     }
     else if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',polish ? .92 : 1.35,4,'bright');
     else if(extras.some(ev=>ev.type==='discharge'))show('连锁点灯',.92,3,'spark');

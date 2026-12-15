@@ -51,11 +51,11 @@ test('first/retry both reproduce the original passive right bounce without shari
   assert.deepEqual(b.state,physics.state);
 });
 
-test('true left and dual shots enter across a continuous 20-step window, not adjacent misses',()=>{
+test('true left and dual shots enter across a continuous 21-step window, not adjacent misses',()=>{
   for(const dual of [false,true])for(const duration of [4,8,14,18,24,48,72,96,120]){
-    for(let start=42;start<=63;start++){
+    for(let start=42;start<=64;start++){
       const shot=attempt(start,duration,dual,{reduced:dual,retry:duration===4});
-      assert.equal(shot.result.success,start>=43&&start<=62,'start '+start+', hold '+duration);
+      assert.equal(shot.result.success,start>=43&&start<=63,'start '+start+', hold '+duration);
     }
   }
   assert.ok(attempt(2,18,true).result.success); // right bat can also win
@@ -63,7 +63,7 @@ test('true left and dual shots enter across a continuous 20-step window, not adj
 
 test('coaching uses direct travel, silent strikes and obstacles, not just tap timing',()=>{
   assert.equal(attempt(42).result.reason,'right');
-  const late=attempt(63);
+  const late=attempt(64);
   assert.equal(late.result.reason,'left');
   assert.match(late.result.message,/早一点/);
   assert.equal(attempt(74).result.reason,'ramp');
@@ -71,17 +71,18 @@ test('coaching uses direct travel, silent strikes and obstacles, not just tap ti
   assert.equal(attempt(0,120).result.reason,'missed');
   const cancelled=ready();
   cancelled.invalidate();
-  for(let i=0;i<160&&!cancelled.result;i++)cancelled.step({left:i>=63});
+  for(let i=0;i<160&&!cancelled.result;i++)cancelled.step({left:i>=64});
   assert.equal(cancelled.result.reason,'left');
   assert.doesNotMatch(cancelled.result.message,/早一点/);
 });
 
-test('the far half of the sensor can still award a heart after the centreline',()=>{
+test('the diagonal rim hit is detected by the sweep, not by crossing the centreline',()=>{
   const shot=ready();
-  for(let i=0;i<=84;i++)shot.step({left:i>=18&&i<36,right:i>=61&&i<81});
-  assert.ok(shot.state.ball.x>HEART.x+HEART.r && shot.state.ball.y<HEART.y);
+  for(let i=0;i<=82;i++)shot.step({left:i>=18&&i<36,right:i>=61&&i<81});
+  assert.ok(Math.hypot(shot.state.ball.x-HEART.x,shot.state.ball.y-HEART.y)>HEART.r);
   assert.equal(shot.result,null);
-  assert.deepEqual(shot.step().map(e=>e.type),['heart','bloom']);
+  assert.deepEqual(shot.step({right:true}).map(e=>e.type),['heart','bloom']);
+  assert.ok(shot.state.ball.y>HEART.y);
   assert.equal(shot.result.success,true);
 });
 
@@ -103,4 +104,10 @@ test('idle timeout, pause and celebration are bounded; no automatic retry or sec
     assert.deepEqual(shot.state,snapshot);
     assert.equal(shot.result,result);
   }
+});
+
+test('a direct rim-overlap is accepted but a wider miss and a passive bounce still fail',()=>{
+  assert.equal(attempt(63).result.reason,'heart');
+  assert.equal(attempt(64).result.reason,'left');
+  assert.equal(attempt(Infinity).result.reason,'missed');
 });
