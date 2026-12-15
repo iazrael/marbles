@@ -1,5 +1,5 @@
 // Presentation only: every cue is anchored to the playfield, never the camera.
-import { BUMPERS } from './contract.js';
+import { BUMPERS, HEART, RAMP, SOCKETS } from './contract.js';
 import { boltTrace, revealTrace, filament } from './electric.js';
 
 const TAU=2*Math.PI;
@@ -7,7 +7,7 @@ const clamp=u=>Math.max(0,Math.min(1,u));
 const ease=u=>1-(1-clamp(u))**3;
 const envelope=u=>Math.sin(Math.PI*clamp(u));
 const gold='#ffba52', ice='#74eaff', pearl='#fff1c6';
-const duration={launch:.36,bumper:.38,flipper:.22,ramp:1.09,discharge:.62,bloom:1.65};
+const duration={launch:.36,bumper:.38,flipper:.22,ramp:1.09,discharge:.62,bloom:1.65,open:.42,pull:.46,magnet:.32,vine:.6};
 const MAX_CUES=24;
 const fade=(age,start,end)=>clamp((end-age)/(end-start));
 
@@ -114,7 +114,41 @@ export function createKinetics(c,Y,light,ramp,terminal){
       ring(x,y,p.r+35*ease(u),.82,0,TAU,ice,2.1,(1-u)*.58);
     }
   }
-  function blossom(age){
+  // Progressive traces follow the inlaid metal, not a predicted ball path.
+  function conduit(a,b,bend,progress,tint,opacity){
+    const path=[];
+    for(let i=0;i<=10;i++){
+      const u=clamp(progress-.32+i*.032);
+      path.push([a.x+(b.x-a.x)*u,Y(a.y+(b.y-a.y)*u+4*bend*u*(1-u))]);
+    }
+    ray(path,tint,opacity,3.5);
+    light(tint,...path.at(-1),32,29,opacity*.76);
+  }
+  function awaken(age){
+    for(let i=0;i<3;i++){
+      const u=(age-.027*i)/.285;
+      if(u>0&&u<1.25)conduit(BUMPERS[i],HEART,38-35*i,u,gold,.84*envelope(u/1.25));
+    }
+  }
+  function lift(q,age){
+    const {x,y}=SOCKETS.vine;
+    const u=age/.6, spread=clamp(1-u*u);
+    const bend=25*Math.sin(Math.PI*clamp(u*6))-61*envelope((u-.13)*1.7);
+    const midY=Y(y)+bend;
+    c.save();c.globalAlpha=1-u;c.beginPath();
+    c.moveTo(x-109*spread,Y(y));
+    c.quadraticCurveTo(q.x,midY+1.3*bend,x+109*spread,Y(y));
+    c.strokeStyle='#83ce5f';c.lineWidth=7*spread+1;c.stroke();
+    c.strokeStyle='#fff5b2';c.lineWidth=2.2;c.stroke();
+    light('#aee95c',q.x,midY,83,45,.67);
+    for(const sign of [-1,1]){
+      c.save();c.translate(x+sign*74*spread,midY-bend*.47);c.rotate(-sign*(.6+u*1.6));
+      c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(6,-26,35,-19);
+      c.quadraticCurveTo(28,9,0,0);c.fillStyle='#9aca57';c.fill();c.restore();
+    }
+    c.restore();
+  }
+  function blossom(age,heart){
     for(let i=0;i<BUMPERS.length;i++){
       const {x,y:wy,r}=BUMPERS[i],y=Y(wy);
       const t=age-.13-i*.075;
@@ -138,7 +172,7 @@ export function createKinetics(c,Y,light,ramp,terminal){
       c.globalAlpha=1;
     }
     const u=(age-.38)/1.21, v=ease(u), alpha=envelope(u)*.54;
-    const x=543,y=Y(515);
+    const x=heart?HEART.x:543,y=Y(heart?HEART.y:515);
     if(alpha>0){
       for(let i=0;i<8;i++){
         const start=i*TAU/8+v*.35;
@@ -165,7 +199,16 @@ export function createKinetics(c,Y,light,ramp,terminal){
         const source=q.source==='coil'&&terminal?terminal():project([q.x,q.y]);
         light(ice,...source,66,57,.52*fade(age,.04,.32));
         q.targets.forEach((p,i)=>arc(q,source,p,age,i));
-      }else if(q.type==='bloom')blossom(age);
+      }else if(q.type==='bloom')blossom(age,q.heart);
+      else if(q.type==='open')awaken(age);
+      else if(q.type==='vine')lift(q,age);
+      else if(q.type==='pull'){
+        const u=age/.46;
+        conduit(SOCKETS.magnet,RAMP,89,u*1.28,'#dfa5ff',.83*envelope(u));
+      }else if(q.type==='magnet'){
+        const u=age/.32,{x,y}=SOCKETS.magnet;
+        for(let i=0;i<3;i++)ring(x,Y(y),39+71*(1-u),.8,i*TAU/3+u*1.8,1.26,'#efbbff',4,1-u);
+      }
     }
     c.restore();
   }

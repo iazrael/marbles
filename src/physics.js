@@ -1,7 +1,7 @@
 // 雨后温室 · deterministic, single-ball dynamics (logical px, seconds).
 // Coordinates are measured on the PLAYING surface, not the tops of the rails.
 // This module deliberately owns neither score, inventory nor wall-clock time.
-import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP } from './contract.js';
+import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP, HEART } from './contract.js';
 
 const GRAVITY = 1380;
 const MAX_SPEED = 2280;
@@ -63,11 +63,22 @@ const rampPath = track([
   [712,193],[733,250],
 ]);
 
-export function createPhysics({observe=false}={}) {
+// The field may only save a near miss at the *last* substep before
+// leaving the glass mouth. It never replaces or accelerates a normal entry.
+export function magneticLip(rx,ry,vx,vy,dt) {
+  const distance=rx*rx+ry*ry;
+  return distance>=(RAMP.r+R)**2 && distance<(RAMP.r+2*R)**2 &&
+    rx>-28 && ry>-24 && (rx+vx*dt<=-28 || ry+vy*dt<=-24) &&
+    vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
+}
+
+export function createPhysics({observe=false,polish=false}={}) {
+  const tracking=observe||polish;
+  let direct,aperture,lipReady;
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
-  const flips=[],struck=[false,false];
+  const flips=[],struck=[false,false],armed=[false,false],down=[false,false];
   const quietUntil = Object.create(null);
   let path, travel, speed, release, nextNode, entryX, entryY;
   let time, slowX, slowY, slowAt, vineUsed, magnetUntil, assistedAt;
@@ -77,7 +88,8 @@ export function createPhysics({observe=false}={}) {
   function park() {
     Object.assign(ball,{x:LAUNCH.x,y:LAUNCH.y,vx:0,vy:0,mode:'ready',progress:0});
     for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
-    flips.length=0;struck.fill(false);
+    flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
+    direct=-1;aperture=lipReady=false;
     time=magnetUntil=0; vineUsed=false; assistedAt=-10;
     for (const key in quietUntil) delete quietUntil[key];
     resetDwell();
@@ -131,7 +143,11 @@ export function createPhysics({observe=false}={}) {
     for (let i=0; i<2; i++) {
       const {up,rest}=FLIPPERS[i];
       const pressed = i===0 ? input.left : input.right;
-      if(observe&&!pressed)struck[i]=false;
+      if(tracking&&!pressed)struck[i]=false;
+      if(polish){
+        if(!down[i]&&pressed)armed[i]=aperture;
+        down[i]=!!pressed;
+      }
       const target=pressed?up:rest, prev=angles[i];
       // 94 ms solenoid rise, 107 ms spring return. A short tap can reverse
       // mid-swing; no cooldown or repeat impulse while the button stays down.
@@ -184,7 +200,15 @@ export function createPhysics({observe=false}={}) {
       : clamp(slip*0.055,-0.22*close,0.22*close);
     ball.vx+=nx*impulse+ny*friction; ball.vy+=ny*impulse-nx*friction;
     // The independent strike channel never changes the original sound event.
-    if(observe&&!struck[i]&&live&&close>160&&omega[i]*(f.up-f.rest)>0&&ny<0){
+    const upward=live && omega[i]*(f.up-f.rest)>0 && ny<0;
+    if(!upward||direct!==i)direct=-1;
+    if(tracking&&!struck[i]&&upward&&close>160){
+      if(polish){
+        // A single upswing can push the ball repeatedly. Only its first
+        // genuine hit may arm this shot; later impulses cannot renew it.
+        lipReady=hasMagnet;
+        direct=aperture && armed[i] && ball.vy<0 ? i : -1;
+      }
       struck[i]=true;
       flips.push({type:'active_flip',slot:events.length,i,position:s/f.len});
     }
@@ -203,6 +227,7 @@ export function createPhysics({observe=false}={}) {
       ball.x+=nx*(R-d); ball.y+=ny*(R-d);
       const close=-(ball.vx*nx+ball.vy*ny);
       if (close<=0) continue;
+      direct=-1;
       const kick=close*(close>85?1.68:1);
       ball.vx+=nx*kick; ball.vy+=ny*kick;
       if (close>190) emit('wall',close/1500,undefined,0.064);
@@ -217,6 +242,7 @@ export function createPhysics({observe=false}={}) {
     ball.x+=nx*(gap-d); ball.y+=ny*(gap-d);
     const close=-(ball.vx*nx+ball.vy*ny);
     if (close<=0) return;
+    direct=-1;
     const active=!(quietUntil[i===undefined?type:type+i]>time);
     const rebound=active ? clamp(0.70*close+495,710,1440) : close*0.54;
     ball.vx+=nx*(close+rebound); ball.vy+=ny*(close+rebound);
@@ -225,9 +251,25 @@ export function createPhysics({observe=false}={}) {
     emit(type,Math.max(0.42,close/1250),i,0.14);
   }
 
+  function crossHeart(x,y) {
+    if(direct<0)return;
+    if(!aperture||ball.vy>=0){direct=-1;return;}
+    // Continuous sweep, including a grazing chord that starts and ends
+    // outside the ring. A ball starting in the cup never scores on exit.
+    const dx=ball.x-x,dy=ball.y-y;
+    const rx=x-HEART.x,ry=y-HEART.y;
+    if(rx*rx+ry*ry<=HEART.r**2){direct=-1;return;}
+    const u=unit(-(rx*dx+ry*dy)/(dx*dx+dy*dy));
+    if((rx+u*dx)**2+(ry+u*dy)**2<=HEART.r**2){
+      direct=-1;emit('heart');
+    }
+  }
+
   function free(dt,input) {
     const {magnet,coil,vine}=SOCKETS;
-    if (hasMagnet && time>magnetUntil) {
+    // A direct shot is ballistic: the invisible fringe cannot spoil it.
+    // Entering the visible flower below still captures and redirects it.
+    if (hasMagnet && direct<0 && time>magnetUntil) {
       const dx=magnet.x-ball.x, dy=magnet.y-ball.y, d=Math.hypot(dx,dy);
       if (d>0 && d<235) {
         const force=4200*(1-d/235)*dt/d;
@@ -236,14 +278,20 @@ export function createPhysics({observe=false}={}) {
     }
     const damp=1-0.078*dt;
     ball.vx*=damp; ball.vy=ball.vy*damp+GRAVITY*dt;
+    const startX=ball.x,startY=ball.y;
     ball.x+=ball.vx*dt; ball.y+=ball.vy*dt;
+    if(direct>=0)crossHeart(startX,startY);
 
     // Capture only a directed shot entering the glass mouth. A ball dropping
     // down the side guide rolls past it, rather than scoring by proximity.
     const rx=ball.x-RAMP.x, ry=ball.y-RAMP.y;
     const into=-(0.73*ball.vx+0.68*ball.vy);
-    if (rx>-28 && ry>-24 && rx*rx+ry*ry<(RAMP.r+R)* (RAMP.r+R) &&
-        into>300 && ball.vx<110 && ball.vy<155) {
+    const entry=rx>-28 && ry>-24 && rx*rx+ry*ry<(RAMP.r+R)**2 &&
+        into>300 && ball.vx<110 && ball.vy<155;
+    const pull=!entry && lipReady && hasMagnet && magneticLip(rx,ry,ball.vx,ball.vy,dt);
+    if (entry||pull) {
+      if(pull)emit('pull');
+      direct=-1;lipReady=false;
       const power=unit(into/MAX_SPEED);
       emit('ramp'); startPath('ramp',rampPath,1140+320*power,power); return;
     }
@@ -263,6 +311,7 @@ export function createPhysics({observe=false}={}) {
     // energy and feeds back toward the opposite bat instead.
     if (hasMagnet && time>magnetUntil &&
         (ball.x-magnet.x)**2+(ball.y-magnet.y)**2 < (magnet.r+0.5*R)**2) {
+      direct=-1;
       magnetUntil=time+2.65;
       const bias=clamp(ball.vx/1500,-1,1);
       const drive=clamp(-ball.vy/900,0,1);
@@ -273,10 +322,17 @@ export function createPhysics({observe=false}={}) {
     if (ball.y>=vine.y && hasVine && input.shield && !vineUsed && ball.vy>0) {
       // Arc over the flipper tips to the side return, below the ramp.
       // The vine buys another shot; it's not itself a scoring shot.
-      vineUsed=true; ball.vy=-1010; ball.vx=ball.x>vine.x?-420:420;
+      direct=-1;lipReady=false;vineUsed=true;
+      if(polish){
+        // Ballistic landing by the right hinge. Compensate for where the
+        // vine was struck, not where the player is holding the flipper.
+        ball.vx=144+(vine.x-ball.x)*1.15;ball.vy=-1020;
+        magnetUntil=Math.max(magnetUntil,time+2.65);
+      }else{ball.vy=-1010;ball.vx=ball.x>vine.x?-420:420;}
       emit('vine');
     }
     if (ball.y>=DRAIN.y) {
+      direct=-1;lipReady=false;
       ball.mode='drained'; ball.vx=ball.vy=0;
       emit('drain'); return;
     }
@@ -288,6 +344,7 @@ export function createPhysics({observe=false}={}) {
     const held=(input.left && ball.x<435 || input.right && ball.x>610) && ball.y>915;
     if (held || (ball.x-slowX)**2+(ball.y-slowY)**2>1600) resetDwell();
     else if (time-slowAt>2.1 && time-assistedAt>2.1) {
+      direct=-1;lipReady=false;
       ball.vx=ball.x<520?530:-530; ball.vy=-670;
       assistedAt=time; resetDwell(); emit('rescue');
     }
@@ -297,6 +354,8 @@ export function createPhysics({observe=false}={}) {
     flips.length=0;
     events=[];
     if (!(seconds>0) || !Number.isFinite(seconds) || ball.mode==='drained') return events;
+    aperture=polish&&input.heart===true;
+    if(!aperture)direct=-1;
     hasCoil=!!input.modules?.includes('coil');
     hasMagnet=!!input.modules?.includes('magnet');
     hasVine=!!input.modules?.includes('vine');

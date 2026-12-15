@@ -43,3 +43,47 @@ export function createGuide(){
   }
   return {step,clear};
 }
+
+// Keep physical cue detection separate from teaching policy. A press samples
+// the *current* band, never the target's short visual afterglow. A valid shot
+// must then actually leave the right bat and hit the named group first.
+export function createTutor(){
+  const pocket=createGuide();
+  let learned=false,previous=null,press=null,pending=null,age=0;
+  let target=null,glow=0;
+  function clear(){
+    previous=press=pending=target=null;
+    age=glow=0;
+    return pocket.clear();
+  }
+  function step(state,input,contacts=[],flips=[]){
+    if(learned||input.modules?.includes('magnet'))return clear();
+    if(input.right && previous?.band)press=previous.band;
+    if(!input.right)press=null;
+    if(pending&&++age>120)pending=null;
+    let n=0;
+    for(let j=0;j<=contacts.length;j++){
+      while(n<flips.length&&flips[n].slot===j){
+        pending=flips[n++].i===1?press:null;
+        press=null;age=0;
+      }
+      if(j===contacts.length)break;
+      const hit=contacts[j].type;
+      if(hit==='drain'||hit==='rescue'||hit==='vine')return clear();
+      if(pending&&['ramp','bumper','coil','magnet'].includes(hit)){
+        learned=hit===(pending==='lamp'?'bumper':'ramp');
+        pending=null;
+        if(learned)return clear();
+      }
+    }
+    if(input.blockTutor)return clear();
+    previous=pocket.step(state,input);
+    if(!previous){target=null;glow=0;return null;}
+    if(previous.band){target=previous.band;glow=14;}
+    else if(glow>0)glow--;
+    // Only the destination lingers (~117ms). Copper ticks never extend
+    // their indicated interval, including at low display rates.
+    return {...previous,target:glow?target:null,glow:glow/14,polish:true};
+  }
+  return {step,clear,get learned(){return learned;}};
+}

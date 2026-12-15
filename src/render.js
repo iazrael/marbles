@@ -1,8 +1,9 @@
+import { iris, teaching } from './iris.js';
 import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
 // and individual pieces. No scoreboard, moving part or glowing lamp lives in the
 // table texture. The pinball is always composited last for legibility.
-import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH } from './contract.js';
+import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH, HEART } from './contract.js';
 import { createKinetics } from './kinetics.js';
 import { coilWidth, coilPin, coilCorona } from './electric.js';
 
@@ -22,14 +23,15 @@ const bands=[
 ];
 // Extra portrait space goes to scenery/open fairways, never through the pivot
 // assembly or the trio of targets. Project the art and live bodies in lockstep.
-function weight(y) {
+const heartBands=[...bands.slice(0,5),[HEART.y+HEART.r,.39],...bands.slice(5)];
+function weight(y,bands) {
   for(let i=1;i<bands.length;i++){
     const [b,v]=bands[i], [a,u]=bands[i-1];
     if(y<=b) return u+(v-u)*clamp((y-a)/(b-a));
   }
   return 1;
 }
-export function projectY(y,w,h){ return y*w/W+(h-w*H/W)*weight(y); }
+export function projectY(y,w,h,polish=false){ return y*w/W+(h-w*H/W)*weight(y,polish?heartBands:bands); }
 const stops=(gradient, shades)=>{
   shades.forEach((s,i)=>gradient.addColorStop(i/(shades.length-1),s));
   return gradient;
@@ -99,7 +101,10 @@ function bat(c,spec,angle,y,lit,hint){
       c.fillRect(x,-25,w,50);
       c.fillStyle=active?'#ffec8e':'#e1b677';
       c.fillRect(x+3,-25,w-6,50);
-      if(id==='ramp'){
+      if(active && hint.polish){
+        path(c,[[x-6,11],[x+w*.5,3],[x+w+6,11]],'#70311a',7);
+        path(c,[[x-6,10],[x+w*.5,2],[x+w+6,10]],'#fffde3',3.5);
+      }else if(id==='ramp'){
         for(let n=1;n<4;n++)path(c,[[x+w*n/4-3,9],[x+w*n/4+3,-9]],active?'#bd721c':'#a46b3a',3);
       }
     }
@@ -113,7 +118,8 @@ function bat(c,spec,angle,y,lit,hint){
   c.restore();
 }
 
-export async function createRenderer(canvas) {
+export async function createRenderer(canvas,{polish=false}={}) {
+  const projection=polish?heartBands:bands;
   const images=Object.fromEntries(await Promise.all(layers.map(loadAsset)));
   const c=canvas.getContext('2d',{alpha:false});
   const base=document.createElement('canvas');
@@ -126,7 +132,7 @@ export async function createRenderer(canvas) {
   };
   const light=(...a)=>stamp(c,...a);
   let scale=1,extra=0,previousX=0,previousY=0,haveBall=false;
-  const Y=y=>y+extra*weight(y);
+  const Y=y=>y+extra*weight(y,projection);
   const particles=[],flashes=[],trail=[];
   const coilHeight=coilWidth*images.coil.height/images.coil.width;
   const terminal=()=>{
@@ -160,8 +166,8 @@ export async function createRenderer(canvas) {
     if(w===canvas.width&&h===canvas.height&&w===base.width&&h===base.height)return;
     canvas.width=base.width=w;canvas.height=base.height=h;scale=w/W;extra=h/scale-H;
     const b=base.getContext('2d',{alpha:false});b.imageSmoothingQuality='high';
-    for(let i=1;i<bands.length;i++){
-      const a=bands[i-1][0],z=bands[i][0];
+    for(let i=1;i<projection.length;i++){
+      const a=projection[i-1][0],z=projection[i][0];
       const top=Math.round(Y(a)*scale),end=Math.round(Y(z)*scale);
       b.drawImage(images.conservatory,0,a,W,z-a,0,top,w,end-top);
     }
@@ -304,6 +310,7 @@ export async function createRenderer(canvas) {
     }
   }
   const signature=new Set(['launch','flipper','bumper','ramp','discharge','bloom']);
+  if(polish)for(const type of ['pull','open','vine','magnet'])signature.add(type);
   function ingest(f,events){
     const t=f.time;
     for(const e of events){
@@ -321,6 +328,7 @@ export async function createRenderer(canvas) {
         surge=t;
         if(!f.reducedMotion)for(const [px,py] of [[315,410],[740,405],[172,905],[892,905],[535,574]])burst(px,py,t+.47,'#ffe4b8',9,'petal');
       }
+      if(polish && (type==='heart'||type==='open'&&f.reducedMotion))continue;
       if(signature.has(type)&&!f.reducedMotion){
         if(type!=='flipper'||(e.strength??1)>=.13)kinetics.add(e,t);
         continue;
@@ -422,6 +430,10 @@ export async function createRenderer(canvas) {
     c.setTransform(scale,0,0,scale,0,0);
     c.lineJoin='round';c.lineCap='round';
     lights(f);
+    if(polish){
+      iris(c,Y,light,f,f.time-surge);
+      teaching(c,Y,light,f.hint);
+    }
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
     for(let i=0;i<2;i++)bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),i===0?f.left:f.right,f.hint);

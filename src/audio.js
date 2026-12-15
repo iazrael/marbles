@@ -134,6 +134,11 @@ export function createSound(startMuted = false) {
       case 'grow':
         impulse(x,[[140,.12,.42,280]],[1680,.11,.35]);
         [369.99,554.36,740].forEach((f,i)=>bell(x,f,.123,.87,i*.085)); break;
+      case 'open':
+        impulse(x,[[187,.09,.26,340,'triangle']],[1850,.12,.072]);
+        bell(x,440,.105,.48,.09);bell(x,659,.09,.43,.23);break;
+      case 'pull':
+        impulse(x,[[661,.075,.28,1320]]);break;
       case 'bloom':
         impulse(x,[[146.83,.12,1.8],[220,.1,1.65],[293.66,.066,1.09]],[1600,.1,.49]);
         [587.33,740,880,1174.66,1318.5,1760].forEach((f,i)=>bell(300+i*86,f,.108,1.6,i*.071)); break;

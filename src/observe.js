@@ -1,7 +1,7 @@
 // Local, opt-in observation. No timers, telemetry transport or persistent identifiers.
 import { STEP } from './contract.js';
 
-const targets=new Set(['bumper','coil','magnet','ramp']);
+const targets=new Set(['bumper','coil','magnet','ramp','heart']);
 const windowTicks=Math.round(3/STEP);
 const limit=128;
 

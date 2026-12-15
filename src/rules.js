@@ -1,4 +1,4 @@
-import { DRAIN, LAUNCH, SOCKETS } from './contract.js';
+import { DRAIN, HEART, LAUNCH, SOCKETS } from './contract.js';
 
 export const PARTS = Object.freeze({
   coil: { name: '引雷柱', place: '右上', effect: '带电撞柱，一次点亮三灯', hint: '左坡充电，再撞右上引雷柱' },
@@ -9,8 +9,19 @@ const SHIELD_TIME = 3;
 const CHAIN_TIME = 2.5;
 const LIGHT_TIME = .92;
 
-export function newRun() {
+export const POLISHED_PARTS = {
+  coil: {...PARTS.coil, effect:'带电撞柱，点亮所有灯'},
+  magnet: {...PARTS.magnet, effect:'向左弹球，吸回擦坡球', hint:'朝左坡打，磁花能接住擦边球'},
+  vine: {...PARTS.vine, effect:'救球一次，送回右板', hint:'救球藤回送时，按住右板接球'},
+};
+
+export function canHitHeart(s) {
+  return s.polish===true && s.phase==='playing' && s.lit===7 && s.opening===0;
+}
+
+export function newRun({polish=false}={}) {
   return {
+    ...(polish?{polish:true,opening:0}:{}),
     phase: 'ready', score: 0, number: 1, modules: [], shield: false,
     lit: 0, bestLit: 0, charged: false, blooms: 0, streak: 0, bestStreak: 0,
     chainTime: 0, bloomTime: 0, saver: true, protection: 0, rampCount: 0, discharges: 0,
@@ -55,6 +66,7 @@ export function tick(s, dt, mode) {
     if (s.chainTime===0) s.streak=0;
   }
   s.bloomTime=Math.max(0,s.bloomTime-dt);
+  if(s.opening>0)s.opening=Math.max(0,s.opening-dt);
 }
 function drain(s, out) {
   s.charged = false;
@@ -77,6 +89,10 @@ export function applyHit(s, e) {
   const out=[];
   if (s.phase !== 'playing') return out;
   if (e.type==='drain') { drain(s,out); return out; }
+  if (e.type==='heart' && canHitHeart(s)) {
+    s.blooms++;s.lit=0;s.bloomTime=LIGHT_TIME;s.score+=3000;
+    return [{type:'bloom',x:HEART.x,y:HEART.y,points:3000,heart:true}];
+  }
   if (e.type==='vine') { s.shield=false; return out; }
   if (e.type==='rescue') { s.rescueCount++; return out; }
   if (!['bumper','coil','magnet','ramp'].includes(e.type)) return out;
@@ -86,12 +102,13 @@ export function applyHit(s, e) {
   s.bestStreak=Math.max(s.streak,s.bestStreak);
   let base = 150, discharge = false;
   const before=s.lit;
+  const gathering=!s.polish||before!==7;
   if (e.type==='ramp') {
-    base=350; s.charged=true; s.rampCount++;
+    base=350; s.charged=gathering; s.rampCount++;
   } else if (e.type==='bumper') {
     base=100;
     s.lit|=(1<<e.i);
-    if (s.charged) {
+    if (s.charged && gathering) {
       // Neighbour clockwise, skipping anything already lit. The pulse is a bonus,
       // not an extra bumper contact or combo step.
       for (const n of [1,2]) {
@@ -100,7 +117,7 @@ export function applyHit(s, e) {
       }
       discharge=true;
     }
-  } else if (e.type==='coil' && s.charged) {
+  } else if (e.type==='coil' && s.charged && gathering) {
     s.lit = 7;
     discharge=true;
   }
@@ -115,7 +132,10 @@ export function applyHit(s, e) {
     out.push({type:'discharge',x:e.x,y:e.y,lamps:s.lit&~before,source:e.type});
   }
   s.score+=base*s.streak;
-  if (s.lit===7) {
+  if (s.polish && before!==7 && s.lit===7) {
+    s.opening=HEART.opening;
+    out.push({type:'open',x:HEART.x,y:HEART.y});
+  } else if (!s.polish && s.lit===7) {
     s.score+=3000;
     s.blooms++;
     s.bloomTime=LIGHT_TIME;

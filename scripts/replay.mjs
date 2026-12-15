@@ -5,7 +5,7 @@
 import { STEP } from '../src/contract.js';
 import { createPhysics } from '../src/physics.js';
 import * as rules from '../src/rules.js';
-import { createGuide } from '../src/aim.js';
+import { createGuide, createTutor } from '../src/aim.js';
 import { createObserver } from '../src/observe.js';
 
 function pressed(ranges,step){
@@ -13,11 +13,11 @@ function pressed(ranges,step){
 }
 
 export function replay({launches,choices=[]}, {
-  aim=false,observe=false,physics=createPhysics,logic=rules,onStep
+  aim=false,observe=false,polish=false,physics=createPhysics,logic=rules,onStep
 }={}){
-  const p=physics({observe}),game=logic.newRun(),events=[];
+  const p=physics({observe,polish}),game=logic.newRun({polish}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
-  const guide=aim?createGuide():null;
+  const guide=aim?(polish?createTutor():createGuide()):null;
   for(const [index,shot] of launches.entries()){
     const {power,left,right,ready=1}=shot;
     const launch=index+1;
@@ -32,7 +32,7 @@ export function replay({launches,choices=[]}, {
       throw Error('Invalid launch '+launch);
     p.park();
     // Optional negative ticks describe pads held before the ball is released.
-    const input=step=>({power:step<0?power:0,modules:game.modules,shield:game.shield&&!game.saver,
+    const input=step=>({heart:polish&&logic.canHitHeart(game),power:step<0?power:0,modules:game.modules,shield:game.shield&&!game.saver,
       left:pressed(left,step),right:pressed(right,step)});
     for(let n=-ready;n<0;n++)p.step(STEP,input(n));
     record(-1,logic.fire(game));
@@ -44,17 +44,19 @@ export function replay({launches,choices=[]}, {
       const contacts=p.step(STEP,controls);
       logic.tick(game,STEP,p.state.ball.mode);
       meter?.step(contacts,p.flips);
-      const hint=guide?.step(p.state,controls);
+      controls.blockTutor=game.lit===7||game.bloomTime>0||game.charged;
+      const hint=guide?.step(p.state,controls,contacts,p.flips);
       for(const e of contacts){
         const gain=game.score;
         const extras=logic.applyHit(game,e);
         record(n,{...e,points:game.score-gain});
         for(const extra of extras){
+          if(extra.type==='open')guide?.clear();
           meter?.bonus(extra);
           record(n,extra);
         }
       }
-      onStep?.({launch,step:n,hint,state:p.state,flips:p.flips,contacts});
+      onStep?.({launch,step:n,hint,learned:guide?.learned,state:p.state,flips:p.flips,contacts});
     }
     guide?.clear();
   }

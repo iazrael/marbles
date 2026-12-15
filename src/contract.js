@@ -14,6 +14,8 @@ export const SOCKETS = {
 }; // 未装配时底座是可穿越的平面纹理；仅激活后产生物理效果
 export const RAMP = {x:251, y:704, r:55}; // 左坡道下口；允许物理层围绕它设置有方向的捕获扇区
 export const LAUNCH = {x:1029, y:851}; // 静止银球中心。向下蓄力最多约 48 逻辑单位，切勿移出轨道
+// Flush iris: the silver ball's centre, not its rim, must cross the aperture.
+export const HEART = {x:520, y:680, r:60, opening:.32};
 export const DRAIN = {x:524, y:1290}; // 完成漏球判断；藤蔓触发线在其上方
 
 /*
@@ -24,11 +26,11 @@ A: src/physics.js -> export function createPhysics()
  p.step(STEP, input) -> Event[] // 每步按先后发一次，空为 []；未发射时也可 step，drained 不重发
  p.state -> {ball:{x,y,vx,vy,mode,progress}, angles:[left,right]}
    mode: 'ready'|'launch'|'free'|'ramp'|'drained'，progress 轨道进度 0..1，坐标实时有效
-   input: {left:boolean,right:boolean,power:number,modules:string[],shield:boolean}
+   input: {left:boolean,right:boolean,power:number,modules:string[],shield:boolean,heart?:boolean}
    modules: 'coil' | 'magnet' | 'vine' 的已装配列表，可共存；shield 仅指本球藤蔓救球尚可用
    Event: {type:string,x:number,y:number,i?:number,strength?:number}
    type = 'bumper'(必须 i=0/1/2)|'wall'|'flipper'(i=0/1)|'ramp'(刚入口即且只发一次)
-        |'coil'|'magnet'|'vine'(救球成功)|'drain'(过截止线一次)|'rescue'(卡球低频自救)
+        |'coil'|'magnet'|'vine'(救球成功)|'drain'(过截止线一次)|'rescue'(卡球低频自救)|'heart'(已开后正面上挥直击)|'pull'(磁花补救，无分)
    strength: 可选 0..1；不重复上报持续接触。world px/s。无 DOM、无计时器、无声音、无计分。
 
 B: src/render.js -> export async function createRenderer(canvas)
@@ -44,7 +46,7 @@ B: src/render.js -> export async function createRenderer(canvas)
  }
  B 还收到 C 产生的事件（同 Event 并可附 module/points）：
  'launch' | 'grow' (module:'coil'|'magnet'|'vine',x,y) | 'discharge' (lamps: 本次新点亮的花灯 bitmask, source: 命中的机关) | 'bloom'
- | 'save' (开球保护) | 'reset' (整局重置时清粒子)。所有事件均有 x,y。
+ | 'open' (铜瓣展开) | 'save' (开球保护) | 'reset' (整局重置时清粒子)。所有事件均有 x,y。
  B 只画球台/机关/球/挡板/发射器/场景光影/局内特效。HUD、控件、提示、数字计分、声音全归 C。
 C: index.html / style.css / src/main.js / src/rules.js / src/audio.js。唯一持有循环与局状态。
  输入与渲染如上。C 不直接写 p.state，p.step 逐步消费事件；推进后再画当前状态。

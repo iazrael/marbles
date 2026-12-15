@@ -74,3 +74,15 @@ test('filament head traces fixed segments; resting corona touches both metal pin
   coilCorona(c,()=>{},coilWidth,height,1,false);
   assert.equal(points.length,len,'resting arc leaves quiet gaps');
 });
+
+test('heart, vine and magnet cues have finite paths, bounded lifetime and reduced-motion fallback',()=>{
+  for(const type of ['open','vine','magnet','pull']){
+    const k=recorder();
+    k.add({type,x:532,y:1199},0);
+    assert.ok(k.draw(.11).length>0,type);
+    assert.deepEqual(k.draw(.61),[]);
+    k.add({type,x:532,y:1199},1);
+    assert.deepEqual(k.draw(1.12,true),[]);
+    assert.deepEqual(k.draw(1.14),[]);
+  }
+});

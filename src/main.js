@@ -1,7 +1,7 @@
-import { STEP } from './contract.js';
-import { PARTS, newRun, choose, fire, tick, applyHit, leafCount, options } from './rules.js';
+import { HEART, STEP } from './contract.js';
+import { PARTS, POLISHED_PARTS, canHitHeart, newRun, choose, fire, tick, applyHit, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
-import { createGuide } from './aim.js';
+import { createGuide, createTutor } from './aim.js';
 import { createObserver } from './observe.js';
 import { createSound } from './audio.js';
 
@@ -13,20 +13,27 @@ const stored=(key,fallback)=>{try{return localStorage.getItem('wild.pinball.'+ke
 function write(key,v){try{localStorage.setItem('wild.pinball.'+key,String(v));}catch{/* Private storage disabled. */}}
 const digits=n=>String(Math.trunc(n)).padStart(6,'0').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=value; };
-const best=Number(stored('best',0));
+const params=new URLSearchParams(location.search);
+const polish=params.get('classic')!=='1';
+const aim=polish?params.get('aim')!=='0':params.get('aim')==='1';
+const observe=params.get('observe')==='1';
+const parts=polish?POLISHED_PARTS:PARTS;
+const bestKey=polish?'best.heart':'best';
+const best=Number(stored(bestKey,0));
 let record=Number.isSafeInteger(best)&&best>=0 ? best:0;
 let oneHand=stored('oneHand','0')==='1';
 const audio=createSound(stored('muted','0')==='1');
-const params=new URLSearchParams(location.search);
-const aim=params.get('aim')==='1', observe=params.get('observe')==='1';
+
 const buildMode=$('buildMode');
-buildMode.textContent=aim?(observe?'瞄准＋记录':'瞄准教学'):(observe?'命中记录':'标准');
+buildMode.textContent=(polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
+buildMode.title=(polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+' · 记录'+(observe?'开':'关');
 buildMode.toggleAttribute('data-preview',aim||observe);
 
-const p=createPhysics({observe});
+const p=createPhysics({observe,polish});
+const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
 const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
-let meter=newMeter(), guide=aim?createGuide():null, hint=null;
-let run=newRun(), previousPhase='ready', renderer, running=false;
+let meter=newMeter(), guide=newGuide(), hint=null;
+let run=newRun({polish}), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
 let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
@@ -100,6 +107,7 @@ function endControl(id,cancel=false){
   // Mobile Safari can require the ending touch to unlock an AudioContext.
   if(!cancel&&(id===charge||keys.has(id)))audio.unlock();
   if(id===charge){ if(cancel) setCharge(false); else launchBall(getPower()); }
+  if(cancel && keys.has(id) && polish && guide)hint=guide.clear();
   if(keys.delete(id)){
     syncKeys();
     if(cancel){
@@ -191,7 +199,7 @@ function addExport(){
   const button=document.createElement('button');
   button.className='dim';button.id='exportStats';button.textContent='导出本局命中 · JSON';
   button.onclick=()=>{
-    const data={...meter.snapshot(),score:run.score,phase:run.phase,modules:run.modules};
+    const data={...meter.snapshot(),rules:polish?'heart':'classic',score:run.score,phase:run.phase,modules:run.modules};
     const file=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const link=document.createElement('a');
     link.href=URL.createObjectURL(file);link.download='greenhouse-'+data.variant+'.json';
@@ -208,12 +216,14 @@ function pauseGame(){
     draw(0);
   }
   previousPhase=run.phase; run.phase='paused'; audio.pause(true);
+  const lesson=polish?'点亮三灯，再用挡板直击金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet('已暂停',
     '<button id="continue" class="metal">继续游戏</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
     '<p id="handTip" class="tip"></p>'+
-    '<p class="tip">打亮三盏花灯，让温室盛放。<br>左坡充电，下一次撞灯可多亮一盏。</p>'+
-    '<button id="restart" class="dim">重新开始</button>');
+    '<p class="tip">'+lesson+'<br>左坡充电，下一次撞灯可多亮一盏。</p>'+
+    '<button id="restart" class="dim">重新开始</button>'+
+    '<small class="settingsSummary">'+buildMode.title+'</small>');
   addExport();
   updateModes();
   $('continue').onclick=resume;
@@ -234,15 +244,15 @@ function resume(){
 }
 pause.onclick=pauseGame;
 function reset(){
-  meter=newMeter();guide=aim?createGuide():null;hint=null;
-  run=newRun();p.park();activeTime=0;time=0;banked=0;
+  meter=newMeter();guide=newGuide();hint=null;
+  run=newRun({polish});p.park();activeTime=0;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
 function offer(){
   const ids=options(run);
   const cards=ids.map(id=>{
-    const o=PARTS[id];
+    const o=parts[id];
     return '<button class="choice" data-part="'+id+'"><img alt="" src="./assets/'+id+'.webp">'+
       '<span><strong>'+o.name+'<small>'+o.place+'</small></strong>'+o.effect+'</span></button>';
   }).join('');
@@ -253,17 +263,18 @@ function offer(){
     button.onclick=()=>{
       const e=choose(run,button.dataset.part); if(!e)return;
       audio.unlock();p.park();closeSheet();post(e);
-      show(PARTS[e.module].name+'已生长',1.16);goalUntil=time+4;
+      show(parts[e.module].name+'已生长',1.16);goalUntil=time+4;
     };
   }
 }
 function finish(){
   isNew=run.score>record;
-  if(isNew){record=run.score;write('best',record);}
+  if(isNew){record=run.score;write(bestKey,record);}
   audio.play({type:'over'});
-  const stats=run.blooms?'盛放 '+run.blooms+' 次':'最多点亮 '+run.bestLit+' / 3 盏';
+  const stats=run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===7?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
   const tip=run.blooms
    ?'再种一种机关，试试不同的球路。'
+   :polish&&run.lit===7?'三灯已齐。下一次，用挡板把球直接打进金色花心。'
    :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
    :run.modules.includes('coil')?'让蓄电的球撞到引雷柱，一次点亮三灯。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
   openSheet(run.blooms?'温室盛放':'雨歇了',
@@ -296,25 +307,32 @@ function hud(){
   stage.classList.toggle('charged',charged);
   if(banked!==run.score||!run.score){banked=run.score;put('score',digits(banked));}
   const count=leafCount(lit);
-  let goal=charged?(run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
+  const heart=polish&&lit===7;
+  let goal=heart?(run.opening?'机心开启中':'用挡板直击金色机心')
+         :charged?(run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
          :run.bloomTime>0?'三灯齐亮 · 温室盛放'
          :run.saved?'开球保护 · 原球重发'
-         :phase==='ready'&&number>1&&time<goalUntil?PARTS[run.modules.at(-1)].hint
+         :phase==='ready'&&number>1&&time<goalUntil?parts[run.modules.at(-1)].hint
          :count?'花灯 '+count+' / 3 · 还差'+(3-count===1?'一':'两')+'盏'
-         :blooms?'盛放 '+blooms+' 次 · 再点亮三灯':'点亮三盏花灯';
+         :blooms?'盛放 '+blooms+' 次 · 再点亮三灯':polish?'点亮三灯 · 打开机心':'点亮三盏花灯';
   put('goal',goal);
   if(phase==='playing'){
     const protect=run.protection>0||run.exitingLauncher&&run.saver;
     put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:'雨后温室');
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
-    put('coach',hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板滚动，早拍打灯，晚拍上坡'
+    const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
+    put('coach',heart?(run.opening?'等铜瓣展开':'向上直击，不借墙反弹')
+      :polish&&run.bloomTime?'直击成功 · 温室盛放'
+      :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
+      :hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板，早拍打灯，晚拍上坡'
+      :polish&&charged?'瞄准发光目标'
       :!didUseBoard||activeTime<4.5?next:charged?'瞄准发光目标':run.modules.includes('magnet')?'右下磁花可把球送上坡':'右板瞄准左坡，可充电');
   }
   if(feedbackUntil&&time>feedbackUntil)silence();
 }
 function step(){
   const input={left:held.left||impulse.left>0,right:held.right||impulse.right>0,
-    power,modules:run.modules,shield:run.shield&&!run.saver};
+    power,modules:run.modules,shield:run.shield&&!run.saver,heart:canHitHeart(run)};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
   const contacts=p.step(STEP,input);
@@ -322,17 +340,25 @@ function step(){
   if(run.phase==='playing'){
     activeTime+=STEP;
     meter?.step(contacts,p.flips);
-    if(guide)hint=guide.step(p.state,input);
+    if(guide){
+      input.blockTutor=run.lit===7||run.bloomTime>0||run.charged;
+      hint=guide.step(p.state,input,contacts,p.flips);
+    }
   }
   for(const e of contacts){
     const gain=run.score;
     const extras=applyHit(run,e);
     post({...e,points:run.score-gain});
     for(const additional of extras){meter?.bonus(additional);post(additional);}
-    if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',1.35,4,'bright');
+    if(extras.some(ev=>ev.type==='open')){
+      hint=guide?.clear();
+      show('三灯齐亮 · 机心开启中',HEART.opening,4,'bright');
+    }
+    else if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',polish ? .92 : 1.35,4,'bright');
     else if(extras.some(ev=>ev.type==='discharge'))show('连锁点灯',.92,3,'spark');
-    else if(e.type==='ramp')show('琥珀坡道 · 充电',1.08,2,'spark');
-    else if(e.type==='vine')show('藤蔓救球',1,2);
+    else if(e.type==='pull')show('磁花牵引 · 踏上左坡',1.1,3);
+    else if(e.type==='ramp'&&(!polish||run.lit!==7))show('琥珀坡道 · 充电',1.08,2,'spark');
+    else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);
     else if(e.type==='magnet')show('磁花回弹',.72,1);
     if(e.type==='drain'){
       if(guide)hint=guide.clear();
@@ -349,7 +375,8 @@ function draw(dt){
     time,dt,hint,phase:run.phase,ball:p.state.ball,angles:p.state.angles,...held,power,
     // The physical vine stays visible while launch protection takes precedence.
     modules:run.modules,shield:run.shield,charged:run.charged,
-    lit:run.bloomTime>0?7:run.lit,blooms:run.blooms,reducedMotion:lowMotion.matches
+    polish,heartOpen:polish&&run.lit===7?1-run.opening/HEART.opening:0,
+    lit:!polish&&run.bloomTime>0?7:run.lit,blooms:run.blooms,reducedMotion:lowMotion.matches
   },events);
   events=[];
 }
@@ -384,7 +411,7 @@ function fail(error){
 }
 async function boot(){
   const {createRenderer}=await import('./render.js');
-  renderer=await createRenderer(canvas);
+  renderer=await createRenderer(canvas,{polish});
   resize();hud();draw(0);
   $('boot').hidden=true;running=true;
   new ResizeObserver(resize).observe(stage);
