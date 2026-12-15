@@ -2,6 +2,7 @@
 // Coordinates are measured on the PLAYING surface, not the tops of the rails.
 // This module deliberately owns neither score, inventory nor wall-clock time.
 import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP, HEART } from './contract.js';
+import { track, returnPath, gatherTime, returnTime } from './tracks.js';
 
 const GRAVITY = 1380;
 const MAX_SPEED = 2280;
@@ -32,26 +33,6 @@ const rails = rim.slice(1).map(([ex,ey],i) => {
     t:Math.min(y,ey)-R, b:Math.max(y,ey)+R};
 });
 
-// Sample a smooth centerline once, then travel by *distance* rather than
-// control point index. Even a short plunger tap fully clears the one-way gate.
-function track(points) {
-  let length = 0;
-  const nodes = [];
-  for (let i=0; i<points.length-1; i++) {
-    const p0=points[Math.max(i-1,0)], p1=points[i], p2=points[i+1],
-      p3=points[Math.min(i+2,points.length-1)];
-    for (let n=i?1:0; n<=12; n++) {
-      const t=n/12, u=t*t, w=u*t;
-      const at=j => 0.5*((-t+2*u-w)*p0[j]+(2-5*u+3*w)*p1[j]+
-        (t+4*u-3*w)*p2[j]+(w-u)*p3[j]);
-      const x=at(0), y=at(1), prev=nodes[nodes.length-1];
-      if (prev) length+=Math.hypot(x-prev.x,y-prev.y);
-      nodes.push({x,y,s:length});
-    }
-  }
-  return {nodes,length};
-}
-
 const launchPath = track([
   [LAUNCH.x,LAUNCH.y],[1027,753],[1007,600],[973,454],[949,354],
   [916,285],[884,253],[851,239],[813,239],
@@ -80,7 +61,7 @@ export function createPhysics({observe=false,polish=false}={}) {
   const state = {ball,angles};
   const flips=[],struck=[false,false],armed=[false,false],down=[false,false];
   const quietUntil = Object.create(null);
-  let path, travel, speed, release, nextNode, entryX, entryY;
+  let path, travel, speed, release, nextNode, entryX, entryY, returnAge;
   let time, slowX, slowY, slowAt, vineUsed, magnetUntil, assistedAt;
   let events, hasCoil, hasMagnet, hasVine;
 
@@ -104,7 +85,7 @@ export function createPhysics({observe=false,polish=false}={}) {
     events.push(evt);
   }
 
-  function startPath(mode, curve, velocity, power) {
+  function startPath(mode, curve, velocity=0, power=0) {
     path=curve; nextNode=1; speed=velocity; travel=0; release=power;
     entryX=ball.x-curve.nodes[0].x; entryY=ball.y-curve.nodes[0].y;
     ball.mode=mode; ball.progress=0;
@@ -116,16 +97,37 @@ export function createPhysics({observe=false,polish=false}={}) {
     ball.vy=-speed;
   }
 
+  function rideReturn(dt) {
+    // Gather from the actual swept contact, never teleport from the rim.
+    // Ease to rest at the centre, then accelerate into the covered track.
+    returnAge=Math.min(returnTime,returnAge+dt);
+    const u=unit((returnAge-gatherTime)/(returnTime-gatherTime));
+    const blend=Math.max(0,1-returnAge/gatherTime)**2;
+    const exitSpeed=Math.hypot(80,480);
+    const slope=exitSpeed*(returnTime-gatherTime)/path.length;
+    const distance=u*u*((3-slope)+(slope-2)*u)*path.length;
+    moveOnPath(dt,distance,blend);
+    ball.progress=returnAge/returnTime;
+    if(returnAge>=returnTime){
+      ball.mode='free';ball.progress=0;
+      ball.vx=80;ball.vy=480;
+      emit('rail_exit');resetDwell();
+    }
+  }
+  function moveOnPath(dt,distance,blend) {
+    const {nodes}=path;
+    while (nextNode<nodes.length-1 && nodes[nextNode].s<distance) ++nextNode;
+    const a=nodes[nextNode-1], b=nodes[nextNode];
+    const f=(distance-a.s)/(b.s-a.s);
+    const x=a.x+f*(b.x-a.x)+blend*entryX, y=a.y+f*(b.y-a.y)+blend*entryY;
+    ball.vx=(x-ball.x)/dt; ball.vy=(y-ball.y)/dt;
+    ball.x=x; ball.y=y;
+  }
   function ride(dt) {
     const launching=ball.mode==='launch';
     travel=Math.min(path.length,travel+speed*dt);
-    const {nodes}=path;
-    while (nextNode<nodes.length-1 && nodes[nextNode].s<travel) ++nextNode;
-    const a=nodes[nextNode-1], b=nodes[nextNode];
-    const f=(travel-a.s)/(b.s-a.s), blend=Math.max(0,1-travel/148);
-    const x=a.x+f*(b.x-a.x)+blend*entryX, y=a.y+f*(b.y-a.y)+blend*entryY;
-    ball.vx=(x-ball.x)/dt; ball.vy=(y-ball.y)/dt;
-    ball.x=x; ball.y=y; ball.progress=travel/path.length;
+    moveOnPath(dt,travel,Math.max(0,1-travel/148));
+    ball.progress=travel/path.length;
     if (travel>=path.length) {
       ball.mode='free'; ball.progress=0;
       // A weak shot falls onto the right bumper. A firmer pull can thread
@@ -253,7 +255,7 @@ export function createPhysics({observe=false,polish=false}={}) {
     emit(type,Math.max(0.42,close/1250),i,0.14);
   }
 
-  function crossHeart(x,y) {
+  function crossHeart(x,y,returnRail) {
     // The iris is a 360° entry sensor. A real stroke after opening arms
     // the ball, independently of the clean-flight flag used by the magnet.
     const dx=ball.x-x,dy=ball.y-y,dist=dx*dx+dy*dy;
@@ -262,6 +264,10 @@ export function createPhysics({observe=false,polish=false}={}) {
     const u=unit(-(rx*dx+ry*dy)/dist);
     if((rx+u*dx)**2+(ry+u*dy)**2<=HEART.r**2){
       direct=-1;heartArmed=false;emit('heart');
+      if(returnRail){
+        lipReady=false;returnAge=0;
+        startPath('return',returnPath);
+      }
     }
   }
 
@@ -281,7 +287,10 @@ export function createPhysics({observe=false,polish=false}={}) {
     const startX=ball.x,startY=ball.y;
     ball.x+=ball.vx*dt; ball.y+=ball.vy*dt;
     if(direct>=0&&ball.vy>=0)direct=-1;
-    if(heartArmed)crossHeart(startX,startY);
+    if(heartArmed){
+      crossHeart(startX,startY,input.returnRail);
+      if(ball.mode==='return')return;
+    }
 
     // Capture only a directed shot entering the glass mouth. A ball dropping
     // down the side guide rolls past it, rather than scoring by proximity.
@@ -368,6 +377,7 @@ export function createPhysics({observe=false,polish=false}={}) {
       moveFlippers(dt,input);
       if (ball.mode==='ready') ball.y=LAUNCH.y+48*unit(input.power);
       else if (ball.mode==='free') free(dt,input);
+      else if (ball.mode==='return') rideReturn(dt);
       else if (ball.mode==='launch' || ball.mode==='ramp') ride(dt);
       if (ball.mode==='drained') break;
     }

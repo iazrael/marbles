@@ -25,12 +25,13 @@ A: src/physics.js -> export function createPhysics()
  p.launch(power) -> void    // power 归一化 0..1，仅 ready 有效，轻点也能出轨；不发事件（C 发 launch）
  p.step(STEP, input) -> Event[] // 每步按先后发一次，空为 []；未发射时也可 step，drained 不重发
  p.state -> {ball:{x,y,vx,vy,mode,progress}, angles:[left,right]}
-   mode: 'ready'|'launch'|'free'|'ramp'|'drained'，progress 轨道进度 0..1，坐标实时有效
-   input: {left:boolean,right:boolean,power:number,modules:string[],shield:boolean,heart?:boolean}
+   mode: 'ready'|'launch'|'free'|'ramp'|'return'|'drained'，progress 轨道进度 0..1，坐标实时有效
+   input: {left:boolean,right:boolean,power:number,modules:string[],shield:boolean,heart?:boolean,returnRail?:boolean}
    modules: 'coil' | 'magnet' | 'vine' 的已装配列表，可共存；shield 仅指本球藤蔓救球尚可用
    Event: {type:string,x:number,y:number,i?:number,strength?:number}
    type = 'bumper'(必须 i=0/1/2)|'wall'|'flipper'(i=0/1)|'ramp'(刚入口即且只发一次)
         |'coil'|'magnet'|'vine'(救球成功)|'drain'(过截止线一次)|'rescue'(卡球低频自救)|'heart'(开芯后的有效挡板击球从任意方向入圈)|'pull'(磁花补救，无分)
+        |'rail_exit'(首次盛放的回流轨出口，无分；仅正赛与回放显式允许 returnRail)
    strength: 可选 0..1；不重复上报持续接触。world px/s。无 DOM、无计时器、无声音、无计分。
 
 B: src/render.js -> export async function createRenderer(canvas)

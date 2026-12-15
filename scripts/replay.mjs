@@ -32,7 +32,8 @@ export function replay({launches,choices=[]}, {
       throw Error('Invalid launch '+launch);
     p.park();
     // Optional negative ticks describe pads held before the ball is released.
-    const input=step=>({heart:polish&&logic.canHitHeart(game),power:step<0?power:0,modules:game.modules,shield:game.shield&&!game.saver,
+    const input=step=>({heart:polish&&logic.canHitHeart(game),returnRail:polish&&game.blooms===0,
+      power:step<0?power:0,modules:game.modules,shield:game.shield&&!game.saver,
       left:pressed(left,step),right:pressed(right,step)});
     for(let n=-ready;n<0;n++)p.step(STEP,input(n));
     record(-1,logic.fire(game));

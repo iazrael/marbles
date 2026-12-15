@@ -37,7 +37,7 @@ let meter=newMeter(), guide=newGuide(), hint=null;
 let run=newRun({polish}), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
-let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
+let catchingReturn=false, didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
 const held={left:false,right:false};
 // At low frame rates a tap can begin and end between two RAF callbacks.
 // Latch just the first coil impulse (4 ticks), never a full swing or a second hit.
@@ -253,7 +253,7 @@ function reset(){
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
   run=newRun({polish});p.park();activeTime=0;time=0;banked=0;
-  didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
+  catchingReturn=false;didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
 function offer(){
@@ -368,7 +368,7 @@ function hud(){
     put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:'雨后温室');
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
-    put('coach',heart?''
+    put('coach',heart||catchingReturn||p.state.ball.mode==='return'?''
       :polish&&run.bloomTime?'金心命中 · 温室盛放'
       :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
       :hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板，早拍打灯，晚拍上坡'
@@ -379,7 +379,8 @@ function hud(){
 }
 function step(){
   const input={left:held.left||impulse.left>0,right:held.right||impulse.right>0,
-    power,modules:run.modules,shield:run.shield&&!run.saver,heart:canHitHeart(run)};
+    power,modules:run.modules,shield:run.shield&&!run.saver,heart:canHitHeart(run),
+    returnRail:polish&&run.blooms===0};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
   if(drill){
@@ -388,6 +389,9 @@ function step(){
     return;
   }
   const contacts=p.step(STEP,input);
+  // While the player is receiving (or cradling) on the left, never ask them
+  // to hold the right paddle. A real counterstroke ends this one hand-off.
+  if(p.flips.length)catchingReturn=false;
   tick(run,STEP,p.state.ball.mode);
   if(run.phase==='playing'){
     activeTime+=STEP;
@@ -398,6 +402,8 @@ function step(){
     }
   }
   for(const e of contacts){
+    if(e.type==='rail_exit')catchingReturn=true;
+    if(e.type==='drain'||e.type==='rescue'||e.type==='vine')catchingReturn=false;
     const gain=run.score;
     const extras=applyHit(run,e);
     post({...e,points:run.score-gain});

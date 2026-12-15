@@ -1,4 +1,5 @@
 import { iris, teaching } from './iris.js';
+import { returnRail } from './return-rail.js';
 import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
 // and individual pieces. No scoreboard, moving part or glowing lamp lives in the
@@ -152,10 +153,11 @@ export async function createRenderer(canvas,{polish=false}={}) {
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
   const kinetics=createKinetics(c,Y,light,rampDots,terminal);
+  let railExit=-100;
   let grown={}, hits=[-100,-100,-100], surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
-    kinetics.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
+    railExit=-100;kinetics.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
   };
   // Flush, inlaid, visibly unoccupied docking points. No false raised collision.
   function socket(ctx,key){
@@ -329,6 +331,7 @@ export async function createRenderer(canvas,{polish=false}={}) {
       const {x,y,type}=e;
       if(type==='reset'){reset();continue;}
       if(type==='save'||type==='drain'||type==='launch'){haveBall=false;trail.length=0;}
+      if(type==='rail_exit'){railExit=t;continue;}
       if(type==='launch')fire=t;
       if(type==='bumper')hits[e.i]=t;
       if(type==='grow')grown[e.module]=t;
@@ -443,6 +446,7 @@ export async function createRenderer(canvas,{polish=false}={}) {
     c.lineJoin='round';c.lineCap='round';
     lights(f);
     if(polish){
+      returnRail(c,Y,light,f,f.time-railExit);
       iris(c,Y,light,f,f.time-surge);
       teaching(c,Y,light,f.hint);
     }

@@ -137,6 +137,20 @@ async function check(browser,width,height,reduce){
       await advance(69);assert.equal(await text('goal'),'');assert.equal(await text('coach'),'');await shot('heart');
       await flip(18);await advance(32);
       assert.match(await text('feedback'),/盛放/);await shot('bloom');
+      await advance(29);await shot('return-track');
+      const pixels=()=>page.evaluate(()=>document.getElementById('field').toDataURL());
+      await tap('#pause');
+      const frozen=await pixels();
+      await advance(240);
+      assert.ok(await pixels()===frozen,'mid-track pause changed the playfield');
+      await page.waitForTimeout(350);await tap('#continue');await advance(1);
+      await advance(32);await shot('return-exit');
+      await advance(47);await shot('return-left');
+      assert.equal(await text('coach'),'');
+      await tap('#left');await advance(24);await shot('return-counter');
+      await advance(125);
+      // A genuine hit on a new lamp, not an extra award for riding the rail.
+      assert.match(await text('goal'),/花灯 1|花灯 2|机心开启中/);
     }else{
       await advance(68);
       assert.match(await text('goal'),wait===44?/还差一盏/:/已充电/);
