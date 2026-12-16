@@ -38,13 +38,14 @@ export function createGarden(field,Y,images){
   const husks=Array.from({length:5},()=>part('husk'));
   const cup=createCup(part,sprite,Y);
   const pollen=createPollen(part,sprite);
-  const brokenAt=Array(5).fill(-100);
+  const brokenAt=Array(5).fill(-100), tappedAt=Array(5).fill(-100);
   let previous=0;
   function reset(){
     pollen.reset();
     previous=0;
     cup.reset();
     brokenAt.fill(-100);
+    tappedAt.fill(-100);
     layer.hidden=true;
   }
 
@@ -80,7 +81,8 @@ export function createGarden(field,Y,images){
     if(!f.pillars){layer.hidden=true;return;}
     if(layer.hidden)layer.hidden=false;
     const {posts,motion}=f.pillars;
-    const {heartOpen,reducedMotion,ball,lit,time}=f;
+    const {heartOpen,reducedMotion,ball,lit,time,softCalyx}=f;
+    for(const e of events)if(e.type==='bumper'&&e.spent)tappedAt[e.i]=time;
     const wave=heartOpen>0||motion&&motion.progress<fallFraction;
     const ripple=reducedMotion?4:Math.floor(time*16/1.1)%16;
     sprite(water,wave?'lotus-pool-wave':'heart-bloom',wave?ripple:0,HEART,192,height,ball);
@@ -104,10 +106,14 @@ export function createGarden(field,Y,images){
     for(let i=0;i<flowers.length;i++){
       const p=posts[i],el=flowers[i],bit=1<<i;
       if(!p){if(!el.hidden)el.hidden=true;continue;}
-      if(lit&~previous&bit)brokenAt[i]=time;
+      if(lit&~previous&bit){brokenAt[i]=time;tappedAt[i]=-100;}
       const hit=Math.min(15,1+Math.floor((time-brokenAt[i])*14/.25));
       const index=lit&bit?(reducedMotion?15:hit):0;
-      sprite(el,'garden-flower',index,p,192*p.r/53,height,ball);
+      const resting=softCalyx&&index===15;
+      const age=time-tappedAt[i];
+      const motion=resting&&!reducedMotion&&age<.13 ? Math.sin(age/.13*Math.PI*2)*(1-age/.13):0;
+      if(el.dataset.calyx!==(resting?'true':'false'))el.dataset.calyx=String(resting);
+      sprite(el,'garden-flower',index,p,192*p.r/53*(resting?1.07:1),height,ball,motion*4);
     }
     cup.draw(f,height,events);
     pollen.draw(f,height,events);

@@ -13,9 +13,9 @@ function pressed(ranges,step){
 }
 
 export function replay({launches,choices=[]}, {
-  aim=false,observe=false,polish=false,shifting=false,layoutSeed,physics=createPhysics,logic=rules,onStep
+  aim=false,observe=false,polish=false,shifting=false,softCalyx=false,layoutSeed,physics=createPhysics,logic=rules,onStep
 }={}){
-  const p=physics({observe,polish,shifting,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
+  const p=physics({observe,polish,shifting,softCalyx,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
   let guide=aim?(polish?createTutor():createGuide()):null;
   for(const [index,shot] of launches.entries()){
@@ -33,7 +33,7 @@ export function replay({launches,choices=[]}, {
     p.park();
     // Optional negative ticks describe pads held before the ball is released.
     const input=step=>({heart:polish&&logic.canHitHeart(game),returnRail:polish&&game.blooms===0,
-      power:step<0?power:0,modules:game.modules,shield:game.shield&&!game.saver,
+      power:step<0?power:0,lit:game.lit,modules:game.modules,shield:game.shield&&!game.saver,
       left:pressed(left,step),right:pressed(right,step)});
     for(let n=-ready;n<0;n++)p.step(STEP,input(n));
     record(-1,logic.fire(game));

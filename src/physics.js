@@ -54,7 +54,7 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false,paired=false,shifting=false,layoutSeed}={}) {
+export function createPhysics({observe=false,polish=false,paired=false,shifting=false,softCalyx=false,layoutSeed}={}) {
   const tracking=observe||polish;
   let direct,aperture,lipReady,heartArmed;
   const ball = {};
@@ -68,7 +68,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   const quietUntil = Object.create(null);
   let path, travel, speed, release, nextNode, entryX, entryY, returnAge;
   let time, slowX, slowY, slowAt, vineUsed, magnetUntil, assistedAt;
-  let events, hasCoil, hasMagnet, hasVine;
+  let events, hasCoil, hasMagnet, hasVine, openBuds=0;
 
   function resetDwell() { slowX=ball.x; slowY=ball.y; slowAt=time; }
   function park() {
@@ -262,12 +262,15 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     if (close<=0) return;
     direct=-1;
     const active=!(quietUntil[i===undefined?type:type+i]>time);
-    const rebound=active ? clamp(0.70*close+495,710,1440) : close*0.54;
+    const spent=softCalyx&&pillars&&type==='bumper'&&!!(openBuds&(1<<i));
+    // A spent calyx is solid but no longer gives the ball an active kick.
+    const rebound=spent ? close*0.56 : active ? clamp(0.70*close+495,710,1440) : close*0.54;
     ball.vx+=nx*(close+rebound); ball.vy+=ny*(close+rebound);
     if (!active) return;
 
     const hit=emit(type,Math.max(0.42,close/1250),i,0.14);
     if(pillars&&type==='bumper')hit.post=post;
+    if(spent)hit.spent=true;
   }
 
   function crossHeart(x,y,returnRail) {
@@ -392,6 +395,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     events=[];
     if (!(seconds>0) || !Number.isFinite(seconds) || ball.mode==='drained') return events;
     pillars?.advance(Math.min(seconds,1/15),ball);
+    openBuds=input.lit??0;
     aperture=polish&&input.heart===true;
     if(!aperture){direct=-1;heartArmed=false;}
     hasCoil=!!input.modules?.includes('coil');
