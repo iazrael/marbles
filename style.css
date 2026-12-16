@@ -17,7 +17,7 @@ button{display:block;cursor:pointer;appearance:none;-webkit-appearance:none;font
 button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 button:active{filter:brightness(1.18)}
 [hidden]{display:none!important}
-body[data-shifting-pillars]:not([data-classic-table]){--table-photo:url(./assets/conservatory-shift.webp)}
+body[data-shifting-pillars]:not([data-classic-table]){--table-photo:none}
 #surround{position:fixed;inset:-30px;background:linear-gradient(#061214ac,#020a09db),var(--table-photo,url(./assets/conservatory.webp)) center/cover;filter:blur(15px)}
 #stage{position:relative;isolation:isolate;overflow:hidden;width:min(100vw,70vh,660px);width:min(100vw,70dvh,660px);height:100vh;height:100dvh;box-shadow:0 0 60px #000c;background:#0a1d1c;--w:390px;--top:70px;--bottom:68px}
 #table{position:absolute;inset:0;overflow:hidden;touch-action:none;background:linear-gradient(#061714ad,#08101200 29%,#08211e99 77%,#04110ffc),var(--table-photo,url(./assets/conservatory.webp)) center/100% 100%}

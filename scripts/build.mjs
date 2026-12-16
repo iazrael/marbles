@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { splitPage } from './split-page.mjs';
@@ -33,9 +33,23 @@ const shifting = html
   .replace('三颗银球，三盏花灯', '三颗银球，击破花苞，打中白荷')
   .replace('点亮三盏花灯', '击破花苞 0 / 3')
   .replace('左侧琥珀坡道，顶部三盏花灯', '左侧琥珀坡道，击破所有花苞后可击中白荷');
+// Fetch the module graph in parallel with the table rather than waiting for
+// boot → main → physics → render → garden in series. Archives keep their shell.
+const modules=(await readdir(new URL('src/', root))).filter(name=>name.endsWith('.js')).sort();
+const hints=[
+  ...modules.map(name=>`<link rel="modulepreload" href="./${runtime}src/${name}">`),
+  ...['garden-core','chrome'].map(name=>
+    `<link rel="preload" href="./${runtime}assets/${name}.webp" as="image">`),
+].join('\n');
+// Picture selects just one plate. Reuse currentSrc for the surrounding glass.
+const picture=`<picture hidden>
+<source type="image/avif" srcset="./${runtime}assets/conservatory-shift.avif">
+<img id="shiftPlate" alt="" fetchpriority="high" src="./${runtime}assets/conservatory-shift.webp">
+</picture>`;
 await writeFile(new URL('index.html', out),
   shell(shifting, './'+runtime, version, './src/boot.js')
-    .replace('</head>', '<link rel="preload" href="./'+runtime+'assets/conservatory-shift.webp" as="image">\n</head>'));
+    .replace(/<link rel="preload" [^>]+conservatory\.webp" as="image">/, hints)
+    .replace('<body data-shifting-pillars>', '<body data-shifting-pillars>\n'+picture));
 await writeFile(new URL('three-ball/index.html', out),
   shell(html, '../'+runtime, '1.3.0', './src/boot.js'));
 await writeFile(new URL('double-ball/index.html', out),

@@ -219,9 +219,12 @@ test('living rack and last-shot practice share the botanical art on the default 
   for(let i=0;i<32;i++)drill.step();
   showPractice();
   assert.equal(lotus.hidden,true);
-  // Archive frames do not carry the botanical practice view.
+  // Archives have their own renderer, never a second full-size canvas
+  // inside the normal game.
+  const archive=canvas(),legacy=await createRenderer(archive,{polish:true});
   f.pillars=null;f.drill={};f.ball.mode='ready';
-  assert.deepEqual(draw([{type:'reset'}]),['conservatory','chrome']);
+  legacy.render(f,[{type:'reset'}]);
+  assert.deepEqual(archive.art.map(([name])=>name),['conservatory','chrome']);
 });
 
 test('a blocked socket is never a raised flower; additions keep the other flowers, and reset clears the reward',async()=>{
@@ -301,4 +304,26 @@ test('pollen follows only a real seed or full charge, then lands on just the awa
   f.modules=[];f.time=0;renderer.render(f,[{type:'reset'}]);
   assert.equal(pod.hidden,true);
   assert.ok(sprays.every(el=>el.hidden));
+});
+
+test('delayed accessories do not delay launch; a failed choice can be retried',async()=>{
+  mockBrowser();
+  const Base=globalThis.Image,waiting=[];
+  globalThis.Image=class extends Base {
+    set src(path){
+      if(path.endsWith('pollen-hit.webp'))waiting.push(this);
+      else super.src=path;
+    }
+  };
+  const renderer=await createRenderer(canvas(),{polish:true,shifting:true});
+  const first=renderer.prepare('coil');
+  assert.equal(first,renderer.prepare('coil'));
+  assert.equal(waiting.length,1);
+  waiting[0].onerror();
+  await assert.rejects(first,/Missing artwork/);
+  const retry=renderer.prepare('coil');
+  assert.equal(waiting.length,2);
+  waiting[1].onload();
+  await retry;
+  assert.equal(renderer.prepare('coil'),undefined);
 });

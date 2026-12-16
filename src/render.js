@@ -50,14 +50,55 @@ function path(c,points,stroke,width=1,fill) {
   if(fill){c.closePath();c.fillStyle=fill;c.fill();}
   if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}
 }
-function loadAsset(id) {
+function loadAsset(id,priority='auto') {
   return new Promise((resolve,reject)=>{
     const pic=new Image();
+    pic.fetchPriority=priority;
     pic.onload=()=>resolve([id,pic]);
     pic.onerror=()=>reject(new Error('Missing artwork: '+id));
     pic.src=new URL('../assets/'+id+'.webp',import.meta.url).href;
   });
 }
+async function shiftPlate(){
+  const plate=document.getElementById?.('shiftPlate');
+  if(plate){
+    try{
+      await plate.decode();
+      return ['conservatory-shift',plate];
+    }catch{/* The selected AVIF may be unavailable. Retry the WebP. */}
+  }
+  return loadAsset('conservatory-shift');
+}
+
+// A ball can reach the lotus immediately: all playable states (garden-core)
+// are mandatory. None of the later animation sheets or accessories are.
+// Prepare them during play; a late choice joins the existing request. Failed
+// requests are evicted so a selection retries without losing the run.
+async function tableArt(shifting){
+  if(!shifting)return {images:Object.fromEntries(await Promise.all(layers.map(id=>loadAsset(id))))};
+  const images=Object.fromEntries(await Promise.all([
+    shiftPlate(), loadAsset('garden-core'), loadAsset('chrome'),
+  ]));
+  const plate=images['conservatory-shift'];
+  document.body?.style.setProperty('--table-photo','url("'+(plate.currentSrc||plate.src)+'")');
+  const pending=new Map();
+  function warm(id){
+    if(images[id])return;
+    if(!pending.has(id)){
+      const first=id==='garden-flower'||id==='lotus-rise';
+      const task=loadAsset(id,first?'high':'low').then(([,image])=>{images[id]=image;}).finally(()=>pending.delete(id));
+      pending.set(id,task);
+    }
+    return pending.get(id);
+  }
+  const moduleArt={coil:'pollen-hit',magnet:'spring-cup-motion',vine:'vine'};
+  for(const id of [...gardenArt,...pollenArt,'vine']){
+    if(id==='heart-bloom')continue; // static pond is in garden-core
+    warm(id)?.catch(()=>{}); // Cosmetic layers degrade to the underlying art.
+  }
+  return {images,prepare:id=>warm(moduleArt[id])};
+}
+
 // Prebaked radial lights avoid expensive shadowBlur/backdrop filters.
 function softSprite(tint){
   const t=document.createElement('canvas');t.width=t.height=160;
@@ -148,11 +189,9 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
 
 export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false}={}) {
   const projection=polish?heartBands:bands;
-  const required=shifting?[...layers,'conservatory-shift',...gardenArt,...pollenArt]:layers;
-  const images=Object.fromEntries(await Promise.all(required.map(loadAsset)));
+  const {images,prepare}=await tableArt(shifting);
   const c=canvas.getContext('2d',{alpha:false});
   const base=document.createElement('canvas');
-  const clean=shifting?document.createElement('canvas'):null;
   const sprites=new Map();
   const stamp=(ctx,col,x,y,rx,ry=rx,alpha=1)=>{
     if(alpha<=0||!Number.isFinite(x+y+rx+ry))return;
@@ -164,14 +203,14 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
   let scale=1,extra=0,previousX=0,previousY=0,haveBall=false;
   const Y=y=>y+extra*weight(y,projection);
   const particles=[],flashes=[],trail=[];
-  const coilHeight=coilWidth*images.coil.height/images.coil.width;
+  const coilHeight=shifting?0:coilWidth*images.coil.height/images.coil.width;
   let retract=0;
   const terminal=()=>{
     const [x,y]=coilPin('crown',coilWidth,coilHeight,retract);
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
   const garden=shifting?createGarden(canvas,Y,images):null;
-  const kinetics=createKinetics(c,Y,light,rampDots,terminal);
+  const kinetics=createKinetics(c,Y,light,rampDots,shifting?null:terminal);
   let railExit=-100;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
@@ -198,8 +237,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const w=Math.round(width*density),h=Math.round(height*density);
     if(w===canvas.width&&h===canvas.height&&w===base.width&&h===base.height)return;
     canvas.width=base.width=w;canvas.height=base.height=h;scale=w/W;extra=h/scale-H;
-    paintBase(base,images.conservatory,w,h);
-    if(clean)paintBase(clean,images['conservatory-shift'],w,h);
+    paintBase(base,images[shifting?'conservatory-shift':'conservatory'],w,h);
     trail.length=0;haveBall=false;
   }
   function paintBase(surface,plate,w,h){
@@ -211,7 +249,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       b.drawImage(plate,0,a,W,z-a,0,top,w,end-top);
     }
     b.setTransform(scale,0,0,scale,0,0);
-    if(surface!==clean){socket(b,'coil');socket(b,'magnet');}
+    if(!shifting){socket(b,'coil');socket(b,'magnet');}
   }
   function lights(f){
     const t=f.reducedMotion?0:f.time;
@@ -506,7 +544,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     // of the nearest flowers on short screens.
     retract=shifted?104:0;
     if(f.pillars?.motion&&f.blooms===1&&!f.reducedMotion)retract*=f.pillars.motion.progress;
-    c.drawImage(f.pillars?clean:base,0,0);
+    c.drawImage(base,0,0);
     c.setTransform(scale,0,0,scale,0,0);
     c.lineJoin='round';c.lineCap='round';
     lights(f);
@@ -532,5 +570,5 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     overlay?.foreground(c,Y,light,f);
   }
   resize(canvas.clientWidth||W,canvas.clientHeight||H,window.devicePixelRatio||1);
-  return {resize,render};
+  return {resize,render,prepare};
 }

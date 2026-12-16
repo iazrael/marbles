@@ -82,3 +82,28 @@ test('DOM sheets follow projected positions, protect the ball and preserve progr
   f.pillars=null;draw();
   assert.ok(field.sibling.hidden);
 });
+
+test('launch sheet alone shows every hittable flower and full lotus while secondary requests stall',()=>{
+  const field={after(el){this.sibling=el;},ownerDocument:{createElement:mockElement}};
+  const images={'garden-core':{src:'launch.webp'}};
+  const garden=createGarden(field,y=>y,images);
+  const [water,lotus,a,b]=field.sibling.children;
+  const f={...frame,ball:{...HEART,mode:'free'},pillars:createPillars(17).state,lit:1};
+  const draw=()=>garden.draw(f,1448);
+  draw();
+  assert.equal(a.style.backgroundPosition,'100% 0%');
+  assert.equal(b.style.backgroundPosition,'0% 0%');
+  assert.equal(water.style.backgroundPosition,'0% 100%');
+  f.lit=7;f.heartOpen=.7;draw();
+  assert.equal(lotus.hidden,true);
+  f.heartOpen=1;draw();
+  assert.equal(lotus.style.backgroundPosition,'100% 100%');
+  assert.ok(!lotus.hidden);
+  assert.ok(lotus.style.maskImage.includes('50% 50%'));
+  images['lotus-rise']={src:'rise.webp'};
+  images['garden-flower']={src:'flowers.webp'};
+  draw();
+  assert.equal(lotus.style.backgroundImage,'url("rise.webp")');
+  assert.equal(a.style.backgroundImage,'url("flowers.webp")');
+  assert.equal(a.style.backgroundSize,'400% 400%');
+});

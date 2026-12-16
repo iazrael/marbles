@@ -289,10 +289,25 @@ function offer(){
   openSheet('种下一件机关', cards+
     '<p class="tip">'+(shifting?'保留已击破的花苞':'已亮的花灯保留')+'，机关持续到本局结束。</p>',
     '第 '+run.number+' 球结束 · 还剩 '+(3-run.number)+' 球');
+  let selection=0;
   for(const button of content.querySelectorAll('.choice')){
-    button.onclick=()=>{
+    button.onclick=async()=>{
+      const ticket=++selection;
+      audio.unlock();
+      const pending=renderer.prepare?.(button.dataset.part);
+      if(pending){
+        const tip=content.querySelector('.tip');
+        tip.textContent='正在载入'+partCopy(button.dataset.part).name+'…';
+        try{await pending;}
+        catch{
+          if(ticket===selection)tip.textContent='未能载入，点选机关重试';
+          return;
+        }
+      }
+      // A slow selection must never replace a later card or affect a new run.
+      if(ticket!==selection||!button.isConnected)return;
       const e=choose(run,button.dataset.part); if(!e)return;
-      audio.unlock();p.park();closeSheet();post(e);
+      p.park();closeSheet();post(e);
       show(partCopy(e.module).name+'已生长',1.16);goalUntil=time+4;
     };
   }

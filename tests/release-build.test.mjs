@@ -31,6 +31,15 @@ test('production ships shifting pillars by default and keeps the prior editions 
   assert.ok(entry.includes('击破所有花苞后可击中白荷'));
   assert.ok(!legacy.includes('白荷')&&!dual.includes('白荷'));
   assert.ok(entry.includes('./'+path+'/assets/conservatory-shift.webp'));
+  assert.ok(entry.includes('./'+path+'/assets/conservatory-shift.avif'));
+  assert.ok(!entry.includes('/assets/conservatory.webp'));
+  assert.ok(entry.includes('rel="modulepreload" href="./'+path+'/src/render.js"'));
+  const bootSprites=['conservatory-shift.avif','chrome.webp','garden-core.webp'];
+  const bootBytes=await Promise.all(bootSprites.map(async name=>{
+    assert.ok(entry.includes('./'+path+'/assets/'+name));
+    return (await readFile(join(dir,'dist',path,'assets',name))).length;
+  }));
+  assert.ok(bootBytes.reduce((a,b)=>a+b)<140000,'keep first-playable art under 140 KB');
   assert.ok(entry.includes('src="./'+path+'/src/boot.js"'));
   assert.match(entry,/id="launchText">按住蓄力/);
   assert.ok(dual.includes('data-build="'+sha+'">v1.4.0'));

@@ -1,4 +1,4 @@
-// The table still paints the original ball. These transparent 4×4 WebP sheets
+// The table still paints the original ball. These transparent WebP sheets
 // live above it in the DOM, with a local cut-out for the projected silver ball.
 import { createCup } from './spring-cup.js';
 import { createPollen } from './pollen.js';
@@ -50,16 +50,30 @@ export function createGarden(field,Y,images){
   }
 
   function sprite(el,name,index,p,size,height,ball,offsetY=0){
-    if(el.hidden)el.hidden=false;
-    const y=Y(p.y)+offsetY, single=name==='heart-bloom';
-    if(el.dataset.art!==name){
-      el.dataset.art=name;
-      el.style.backgroundImage='url("'+images[name].src+'")';
-      el.style.backgroundSize=single?'100% 100%':'400% 400%';
+    // The compact 2×2 launch sheet contains the resting states from the
+    // larger atlases. A slow or failed animation must never hide a target.
+    let sheet=name,cell=index;
+    if(!images[name]){
+      sheet='garden-core';
+      if(name==='garden-flower')cell=index===0?0:1;
+      else if(name==='heart-bloom'||name==='lotus-pool-wave')cell=2;
+      else if(name==='lotus-rise'&&index===15)cell=3;
+      else {el.hidden=true;return;}
     }
-    if(el.dataset.frame!==String(index)){
+    if(el.hidden)el.hidden=false;
+    const y=Y(p.y)+offsetY, changed=el.dataset.sheet!==sheet;
+    if(el.dataset.art!==name)el.dataset.art=name;
+    const n=sheet==='garden-core'?2:sheet==='heart-bloom'?1:4;
+    if(changed){
+      el.dataset.sheet=sheet;
+      el.style.backgroundImage='url("'+images[sheet].src+'")';
+      el.style.backgroundSize=(n*100)+'% '+(n*100)+'%';
+    }
+    if(changed||el.dataset.frame!==String(index)||el.dataset.cell!==String(cell)){
       el.dataset.frame=String(index);
-      el.style.backgroundPosition=(index%4*100/3)+'% '+(Math.floor(index/4)*100/3)+'%';
+      el.dataset.cell=String(cell);
+      const step=n===1?0:100/(n-1);
+      el.style.backgroundPosition=(cell%n*step)+'% '+(Math.floor(cell/n)*step)+'%';
     }
     el.style.left=(100*p.x/W)+'%';
     el.style.top=(100*y/height)+'%';
