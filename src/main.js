@@ -18,16 +18,10 @@ const params=new URLSearchParams(location.search);
 const polish=params.get('classic')!=='1';
 const shifting=polish&&document.body.hasAttribute('data-shifting-pillars');
 stage.toggleAttribute('data-botanical-props',shifting);
-const calyxPreview=shifting&&document.body.hasAttribute('data-calyx-preview');
-const softCalyx=calyxPreview&&params.get('impact')!=='old';
-if(calyxPreview){
-  $('buildVersion').textContent=softCalyx?'轻弹预览':'原版对照';
-  $('buildVersion').title=softCalyx?'花萼轻弹 · 不影响正式版':'1.4.7 原反弹';
-}
 const aim=polish?params.get('aim')!=='0':params.get('aim')==='1';
 const observe=params.get('observe')==='1';
 const parts=polish?POLISHED_PARTS:PARTS;
-const bestKey=calyxPreview?'best.calyx.'+(softCalyx?'soft':'old'):polish?'best.heart':'best';
+const bestKey=polish?'best.heart':'best';
 const best=Number(stored(bestKey,0));
 let record=Number.isSafeInteger(best)&&best>=0 ? best:0;
 let oneHand=stored('oneHand','0')==='1';
@@ -40,7 +34,7 @@ buildMode.toggleAttribute('data-preview',aim||observe);
 
 function newPhysics(){
   const layoutSeed=shifting?Math.floor(Math.random()*4294967296):undefined;
-  return createPhysics({observe,polish,shifting,softCalyx,layoutSeed});
+  return createPhysics({observe,polish,shifting,softCalyx:shifting,layoutSeed});
 }
 let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
@@ -466,7 +460,7 @@ function draw(dt){
   const {ball,angles}=drill?.state??p.state;
   const lit=drill?(drill.result?.success?0:7):run.lit;
   renderer.render({
-    time,dt,softCalyx:softCalyx&&!drill,hint:drill?null:hint,phase:phase(),ball,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
+    time,dt,softCalyx:shifting&&!drill,hint:drill?null:hint,phase:phase(),ball,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
     // The physical vine stays visible while launch protection takes precedence.
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,
