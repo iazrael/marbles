@@ -53,7 +53,7 @@ function checkpoint(){
 function newPhysics(){
   const layoutSeed=shifting?Math.floor(Math.random()*4294967296):undefined;
   trace=regularTrace=newTrace({layoutSeed,practice:false});
-  return createPhysics({observe,polish,shifting,softCalyx:shifting,layoutSeed,onImpact:trace?.impact});
+  return createPhysics({observe,polish,shifting,layoutSeed,onImpact:trace?.impact});
 }
 let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
@@ -318,7 +318,14 @@ function offer(){
     '第 '+run.number+' 球结束 · 还剩 '+(3-run.number)+' 球');
   let selection=0;
   for(const button of content.querySelectorAll('.choice')){
-    button.onclick=async()=>{
+    // A drain may reveal a card directly under a finger still on a pad.
+    // Never spend that release on an upgrade. Keyboard/AT clicks have detail 0.
+    let pressedHere=false;
+    button.onpointerdown=()=>{pressedHere=true;};
+    button.onpointercancel=()=>{pressedHere=false;};
+    button.onclick=async event=>{
+      if(event.detail&&!pressedHere)return;
+      pressedHere=false;
       const ticket=++selection;
       audio.unlock();
       const pending=renderer.prepare?.(button.dataset.part);
@@ -515,7 +522,7 @@ function draw(dt){
   const {ball,angles}=drill?.state??p.state;
   const lit=drill?(drill.result?.success?0:7):run.lit;
   renderer.render({
-    time,dt,softCalyx:shifting&&!drill,hint:drill?null:hint,phase:phase(),ball,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
+    time,dt,hint:drill?null:hint,phase:phase(),ball,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
     // The physical vine stays visible while launch protection takes precedence.
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,

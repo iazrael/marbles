@@ -19,7 +19,7 @@ export function simulate(log){
     throw Error('Missing rack seed');
   const trace=createTrace({practice});
   const options={polish:true,shifting:true,layoutSeed,onImpact:trace.impact};
-  const run=newRun(options), p=practice?null:createPhysics({...options,softCalyx:true});
+  const run=newRun(options), p=practice?null:createPhysics(options);
   const drill=practice?createLastShot({retry,reduced,onImpact:trace.impact}):null;
   let mask=0,power=0,next=0;
   for(let t=0;t<=ticks;t++){

@@ -107,3 +107,57 @@ test('launch sheet alone shows every hittable flower and full lotus while second
   assert.equal(a.style.backgroundImage,'url("flowers.webp")');
   assert.equal(a.style.backgroundSize,'400% 400%');
 });
+
+test('relay visibly travels before remote petals and lotus; no stale motion when the ball wins the race',()=>{
+  const field={after(el){this.sibling=el;},ownerDocument:{createElement:mockElement}};
+  const ids=[...gardenArt,'pollen-dust','pollen-hit'];
+  const garden=createGarden(field,y=>y,Object.fromEntries(ids.map(id=>[id,{src:id}])));
+  const all=kind=>field.sibling.children.filter(el=>el.className===kind);
+  const [a,b,c]=all('flower'),[lotus]=all('lotus'),flights=all('pollen-flight');
+  const f={...frame,time:0,ball:{...HEART,mode:'free'},pillars:createPillars().state,lit:4};
+  const draw=(...events)=>garden.draw(f,1448,events);
+  const relay={type:'discharge',source:'bumper',contact:0,bonus:2,lamps:3};
+  draw();
+  f.time=1;f.lit=7;
+  draw(relay,{type:'open'});
+  assert.equal(a.dataset.frame,'1');
+  assert.equal(b.dataset.frame,'0');
+  assert.equal(c.dataset.frame,'15');
+  assert.ok(Math.abs(parseFloat(flights[1].style.left)-parseFloat(a.style.left))<1e-6);
+  const wait=()=>{
+    f.time=1.1;f.heartOpen=.1/HEART.opening;draw();
+    assert.equal(b.dataset.frame,'0');
+    assert.ok(!flights[1].hidden&&lotus.hidden);
+  };
+  wait();
+  f.time=1.21;f.heartOpen=.21/HEART.opening;draw();
+  assert.notEqual(b.dataset.frame,'0');
+  assert.ok(flights.every(el=>el.hidden)&&!lotus.hidden);
+  f.time=1.32;f.heartOpen=1;draw();
+  assert.equal(lotus.dataset.frame,'15');
+  for(const sameFrame of [false,true]){
+    garden.reset();f.time=0;f.lit=f.heartOpen=0;draw();
+    f.time=1;f.lit=3;
+    const realHit={type:'bumper',i:1,spent:true};
+    if(sameFrame)draw(relay,realHit);
+    else{draw(relay);wait();draw(realHit);}
+    assert.ok(flights.every(el=>el.hidden));
+    assert.equal(b.dataset.frame,'1');
+    f.time+=.27;draw();
+    assert.equal(b.dataset.frame,'15');
+  }
+  for(const reduced of [false,true]){
+    f.lit=0;f.heartOpen=0;f.reducedMotion=reduced;
+    draw({type:'bloom'});
+    f.lit=3;f.time+=.01;draw(relay);
+    assert.equal(flights[1].hidden,reduced);
+    if(reduced){
+      assert.equal(b.dataset.frame,'15');
+      assert.equal(all('pollen-spray')[1].dataset.frame,'7');
+    }
+    f.lit=0;draw({type:'bloom'});
+    assert.ok(flights.every(el=>el.hidden));
+    assert.ok(all('pollen-spray').every(el=>el.hidden));
+    assert.equal(b.dataset.frame,'0');
+  }
+});

@@ -54,7 +54,7 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false,paired=false,shifting=false,softCalyx=false,layoutSeed,onImpact}={}) {
+export function createPhysics({observe=false,polish=false,paired=false,shifting=false,layoutSeed,onImpact}={}) {
   const tracking=observe||polish;
   // Optional diagnostics tap, below sound cooldowns. A single 120 Hz tick
   // can contain several different contacts; the frame-end velocity is not
@@ -275,17 +275,18 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     if (close<=0) return;
     direct=-1;
     const active=!(quietUntil[i===undefined?type:type+i]>time);
-    const spent=softCalyx&&pillars&&type==='bumper'&&!!(openBuds&(1<<i));
-    // A spent calyx is solid but no longer gives the ball an active kick.
-    const rebound=spent ? close*0.56 : active ? clamp(0.70*close+495,710,1440) : close*0.54;
+    // A spent calyx still gives the full kick. Only its sound and art change.
+    const rebound=active ? clamp(0.70*close+495,710,1440) : close*0.54;
     const {vx,vy}=ball;
     ball.vx+=nx*(close+rebound); ball.vy+=ny*(close+rebound);
     if(onImpact)impact(type,i,vx,vy,close);
     if (!active) return;
 
     const hit=emit(type,Math.max(0.42,close/1250),i,0.14);
-    if(pillars&&type==='bumper')hit.post=post;
-    if(spent)hit.spent=true;
+    if(pillars&&type==='bumper'){
+      hit.post=post;
+      if(openBuds&(1<<i))hit.spent=true;
+    }
   }
 
   function crossHeart(x,y,returnRail) {

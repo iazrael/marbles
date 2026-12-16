@@ -14,7 +14,7 @@ export function practiceGardenFrame(shot){
     // The practice still uses the fixed solver. This rack describes its art,
     // not a new layout or a planted set of colliders.
     pillars:{layout:-1,posts:practicePosts,motion:bloomAge===null?null:{adding:true,from:practicePosts,progress:bloomAge/(48*STEP)}},
-    lit:7,heartOpen:bloomAge===null?1:0,softCalyx:true,
+    lit:7,heartOpen:bloomAge===null?1:0,
   };
 }
 

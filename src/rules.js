@@ -111,7 +111,7 @@ function drain(s, out) {
 }
 // Mutate a single authoritative run in event order. Return the *extra* presentation
 // events only; the consumer also forwards the physical contact to sound/rendering.
-export function applyHit(s, e) {
+export function applyHit(s, e, posts) {
   const out=[];
   if (s.phase !== 'playing') return out;
   if (e.type==='drain') { drain(s,out); return out; }
@@ -157,12 +157,24 @@ export function applyHit(s, e) {
   } else if (e.type==='bumper') {
     base=100;
     s.lit|=(1<<e.i);
-    if ((s.charged||seed) && gathering) {
-      // Next circuit in order, skipping anything already lit. The pulse is a bonus,
-      // not an extra bumper contact or combo step.
-      for (let n=1;n<total;n++) {
-        const b = 1<<((e.i+n)%total);
-        if (!(s.lit & b)) { s.lit|=b; break; }
+    if ((s.charged||seed) && gathering && (!s.shifting || s.lit!==before)) {
+      // Pollen transfers on a fresh bud, never a bare calyx. Reward the
+      // nearest remaining live bud, not the next index on a shuffled rack.
+      if(s.shifting && posts){
+        const from=posts[e.i];
+        let closest=Infinity,bonus=0;
+        for(const p of posts){
+          if(s.lit&(1<<p.i))continue;
+          const d=(from.x-p.x)**2+(from.y-p.y)**2;
+          if(d<closest){closest=d;bonus=1<<p.i;}
+        }
+        s.lit|=bonus;
+      }else{
+        // Fixed lamps in the original editions retain circuit order.
+        for (let n=1;n<total;n++) {
+          const b = 1<<((e.i+n)%total);
+          if (!(s.lit & b)) { s.lit|=b; break; }
+        }
       }
       discharge=true;
     }
@@ -182,7 +194,11 @@ export function applyHit(s, e) {
     if(!seed) base+=500; // The one-lamp relay is not a full ramp discharge.
     if(s.polish)clearPowers(s);
     // Send only the new lamp bits to the effect; never imply an ignored hit.
-    out.push({type:'discharge',x:e.x,y:e.y,lamps:s.lit&~before,source:e.type,...(seed?{seed}:{})});
+    const lamps=s.lit&~before;
+    const contact=e.type==='bumper'?e.i:null;
+    const bonus=contact===null?lamps:lamps&~(1<<contact);
+    out.push({type:'discharge',x:e.x,y:e.y,lamps,source:e.type,...(seed?{seed}:{}),
+      ...(s.shifting?{contact,bonus}:{})});
   }
   s.score+=base*s.streak;
   if (s.polish && before!==full && s.lit===full) {

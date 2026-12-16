@@ -13,9 +13,9 @@ function pressed(ranges,step){
 }
 
 export function replay({launches,choices=[]}, {
-  aim=false,observe=false,polish=false,shifting=false,softCalyx=false,layoutSeed,physics=createPhysics,logic=rules,onStep
+  aim=false,observe=false,polish=false,shifting=false,layoutSeed,physics=createPhysics,logic=rules,onStep
 }={}){
-  const p=physics({observe,polish,shifting,softCalyx,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
+  const p=physics({observe,polish,shifting,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
   let guide=aim?(polish?createTutor():createGuide()):null;
   for(const [index,shot] of launches.entries()){
@@ -50,7 +50,7 @@ export function replay({launches,choices=[]}, {
       const ordered=logic.scoringOrder?.(game,contacts,p.flips)??contacts;
       for(const e of ordered){
         const gain=game.score;
-        const extras=logic.applyHit(game,e);
+        const extras=logic.applyHit(game,e,p.state.pillars?.posts);
         if(e.type!=='active_flip')record(n,{...e,points:game.score-gain});
         for(const extra of extras){
           p.pillars?.onEvent(extra);

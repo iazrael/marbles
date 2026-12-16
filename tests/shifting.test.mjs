@@ -135,16 +135,18 @@ test('relay and full discharge address all four or five circuits, never only the
   for(const [blooms,mask] of [[2,15],[4,31]]){
     const s=newRun(settings);
     s.blooms=blooms;s.modules.push('coil');fire(s);
-    for(let i=0;i<3;i++)applyHit(s,{type:'bumper',i});
+    const count=lampCount(s);
+    const posts=Array.from({length:count},(_,i)=>({x:i*150,y:300,i}));
+    for(let i=0;i<count-2;i++)applyHit(s,{type:'bumper',i},posts);
     assert.equal(s.opening,0);
     applyHit(s,{type:'active_flip'});
     applyHit(s,{type:'coil'});
     assert.equal(s.seed,'coil');
-    const [relay]=applyHit(s,{type:'bumper',i:1});
-    assert.equal(relay.lamps,8);
-    assert.equal(s.lit,15);
+    const [relay]=applyHit(s,{type:'bumper',i:count-2},posts);
+    assert.equal(relay.bonus,1<<(count-1));
+    assert.equal(s.lit,mask);
     tick(s,1,'free');
-    assert.equal(canHitHeart(s),mask===15);
+    assert.equal(canHitHeart(s),true);
     const charged=newRun(settings);
     charged.blooms=blooms;fire(charged);
     applyHit(charged,{type:'ramp'});
