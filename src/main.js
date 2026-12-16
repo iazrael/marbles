@@ -4,6 +4,7 @@ import { createPhysics } from './physics.js';
 import { canPractice, createLastShot, practiceGardenFrame } from './last-shot.js';
 import { createGuide, createTutor } from './aim.js';
 import { createObserver } from './observe.js';
+import { addLogExport, createJournal, createTrace } from './game-log.js';
 import { createSound } from './audio.js';
 
 const $=id=>document.getElementById(id);
@@ -29,12 +30,30 @@ const audio=createSound(stored('muted','0')==='1',shifting);
 
 const buildMode=$('buildMode');
 buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
-buildMode.title=(shifting?'温室白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+' · 记录'+(observe?'开':'关');
+buildMode.title=(shifting?'温室白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+(shifting?' · 对局记录仅存本机':' · 记录'+(observe?'开':'关'));
 buildMode.toggleAttribute('data-preview',aim||observe);
 
+const journal=shifting?createJournal():null;
+let trace,regularTrace;
+function newTrace(options){
+  const version=$('buildVersion');
+  return shifting?createTrace({
+    id:Date.now()+(options.practice?'-p':'-g'),
+    build:version.dataset.build??'local',version:version.textContent,
+    oneHand,aim,observe,...options,
+  }):null;
+}
+function checkpoint(){
+  if(!trace)return;
+  const current=trace;
+  const save=()=>{if(trace===current&&phase()==='playing')journal.save(trace,'playing');};
+  if(window.requestIdleCallback)window.requestIdleCallback(save,{timeout:2000});
+  else setTimeout(save,0);
+}
 function newPhysics(){
   const layoutSeed=shifting?Math.floor(Math.random()*4294967296):undefined;
-  return createPhysics({observe,polish,shifting,softCalyx:shifting,layoutSeed});
+  trace=regularTrace=newTrace({layoutSeed,practice:false});
+  return createPhysics({observe,polish,shifting,softCalyx:shifting,layoutSeed,onImpact:trace?.impact});
 }
 let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
@@ -81,7 +100,10 @@ function silence(){$('goal').hidden=false;feedback.textContent='';feedback.class
 function setSide(side,down){
   if (held[side]===down) return;
   held[side]=down;
-  if(!down&&side==='left')p.cancelHold();
+  if(!down&&side==='left'){
+    if(!drill&&run.phase==='playing')trace?.action('release');
+    p.cancelHold();
+  }
   if(down)impulse[side]=4;
   stage.classList.toggle(side+'-down',down);
   $(side).setAttribute('aria-pressed',String(down));
@@ -110,6 +132,7 @@ function getPower(){return Math.max(0,Math.min(1,(performance.now()-chargeStart)
 function launchBall(force){
   const e=fire(run); if(!e)return;
   meter?.launch(run.number);
+  trace?.action('launch',force,run.number);
   p.launch(force);setCharge(false);activeTime=0;
   post(e);silence();hud();
 }
@@ -226,6 +249,7 @@ function pauseGame(){
     draw(0);
   }
   const current=drill??run;
+  trace?.action('pause');journal?.save(trace,'paused');
   previousPhase=current.phase; current.phase='paused'; audio.pause(true);
   const lesson=shifting?'击破所有花苞，等白荷盛开，再用挡板把球打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet(drill?'练习暂停':'已暂停',
@@ -237,9 +261,10 @@ function pauseGame(){
     '<button id="restart" class="dim">重新开始</button>'+
     '<small class="settingsSummary">'+buildMode.title+'</small>'),drill?'最后一拍 · 不计分':'雨后温室');
   if(!drill)addExport();
+  if(journal)addLogExport(content,journal);
   updateModes();
   $('continue').onclick=resume;
-  $('hand').onclick=()=>{oneHand=!oneHand;write('oneHand',oneHand?1:0);updateModes();};
+  $('hand').onclick=()=>{oneHand=!oneHand;trace?.action('hand',oneHand);journal?.save(trace,'paused');write('oneHand',oneHand?1:0);updateModes();};
   $('sound').onclick=()=>{toggleSound();updateModes();};
   if(drill){bindPracticeButtons();return;}
   $('restart').onclick=()=>{
@@ -252,11 +277,13 @@ function pauseGame(){
 }
 function resume(){
   if(phase()!=='paused')return;
+  trace?.action('resume');
   (drill??run).phase=previousPhase; closeSheet();audio.pause(false);
   if(run.phase==='playing')show('继续',.58);
 }
 pause.onclick=pauseGame;
 function reset(){
+  if(phase()==='paused')journal?.save(trace,'restarted');
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
   run=newRun({polish,shifting});p=newPhysics();activeTime=0;time=0;banked=0;
@@ -307,6 +334,7 @@ function offer(){
       // A slow selection must never replace a later card or affect a new run.
       if(ticket!==selection||!button.isConnected)return;
       const e=choose(run,button.dataset.part); if(!e)return;
+      trace?.action('choose',e.module);
       p.park();closeSheet();post(e);
       show(partCopy(e.module).name+'已生长',1.16);goalUntil=time+4;
     };
@@ -333,19 +361,22 @@ function summary(){
     (available?'<button class="metal" id="lastShot">再试这球</button>':'')+
     '<button class="'+(available?'dim':'metal')+'" id="again">再来一局</button>',run.blooms?'雨后温室 · 通关':'雨后温室 · 本局结束');
   addExport();
+  if(journal)addLogExport(content,journal);
   $('again').onclick=reset;
   if(available)$('lastShot').onclick=()=>startPractice(false);
 }
 function startPractice(retry){
   if(!canPractice(run))return;
-  drill=createLastShot({retry,reduced:lowMotion.matches});
+  if(drill?.phase==='paused')journal?.save(trace,'restarted');
+  trace=newTrace({practice:true,retry,reduced:lowMotion.matches});
+  drill=createLastShot({retry,reduced:lowMotion.matches,onImpact:trace?.impact});
   events=[{type:'reset'}];
   closeSheet();audio.pause(false);draw(0);
 }
 function bindPracticeButtons(){
   $('retryShot').onclick=()=>startPractice(true);
   $('backToResult').onclick=()=>{
-    drill=null;events=[{type:'reset'}];
+    trace=regularTrace;drill=null;events=[{type:'reset'}];
     audio.pause(false);summary();draw(0);
   };
 }
@@ -357,6 +388,7 @@ function practiceResult(){
     '<div class="toggleLine"><button class="dim" id="backToResult">返回结算</button>'+
     '<button class="dim" id="again">再来一局</button></div>',
     '最后一拍 · 练习不计分');
+  if(journal)addLogExport(content,journal);
   bindPracticeButtons();
   $('again').onclick=reset;
 }
@@ -426,12 +458,18 @@ function step(){
     returnRail:polish&&run.blooms===0};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
+  trace?.begin(input,drill?.state??p.state);
   if(drill){
-    for(const e of drill.step(input))post(e);
-    if(drill.phase==='over')practiceResult();
+    for(const e of drill.step(input)){trace?.event(e);post(e);}
+    if(drill.phase==='over'){
+      journal?.save(trace,drill.result.reason);
+      practiceResult();
+    }
     return;
   }
   const contacts=p.step(STEP,input);
+  trace?.rack(p.state.pillars);
+  if(trace&&run.phase==='playing'&&trace.ticks%1200===0)checkpoint();
   tick(run,STEP,p.state.ball.mode);
   if(run.phase==='playing'){
     activeTime+=STEP;
@@ -443,7 +481,8 @@ function step(){
   }
   for(const e of scoringOrder(run,contacts,p.flips)){
     const gain=run.score;
-    const extras=applyHit(run,e);
+    const extras=applyHit(run,e,p.state.pillars?.posts);
+    trace?.event(e,run,extras);
     if(e.type!=='active_flip')post({...e,points:run.score-gain});
     for(const additional of extras){
       p.pillars?.onEvent(additional);
@@ -467,6 +506,7 @@ function step(){
         clearInput();p.park();show('开球保护 · 原球重发',1.4,4);
       } else if(run.phase==='choice') offer();
       else if(run.phase==='over')finish();
+      journal?.save(trace,run.phase);
       return;
     }
   }

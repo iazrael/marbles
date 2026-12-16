@@ -33,8 +33,8 @@ const hint={
   indirect:'这一拍没有打进金心。'
 };
 
-export function createLastShot({retry=false,reduced=false}={}){
-  const p=createPhysics({polish:true});
+export function createLastShot({retry=false,reduced=false,onImpact}={}){
+  const p=createPhysics({polish:true,onImpact});
   p.launch(0);
   // Start just after a passive bounce on the right. Reconstruct ALL solver
   // state (including cooldowns) rather than copying a visible position.

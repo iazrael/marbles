@@ -54,8 +54,15 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false,paired=false,shifting=false,softCalyx=false,layoutSeed}={}) {
+export function createPhysics({observe=false,polish=false,paired=false,shifting=false,softCalyx=false,layoutSeed,onImpact}={}) {
   const tracking=observe||polish;
+  // Optional diagnostics tap, below sound cooldowns. A single 120 Hz tick
+  // can contain several different contacts; the frame-end velocity is not
+  // the outgoing direction of an individual strike.
+  let substep=0;
+  function impact(type,i,vx,vy,normalSpeed){
+    onImpact?.(substep,type,i,ball,vx,vy,normalSpeed);
+  }
   let direct,aperture,lipReady,heartArmed;
   const ball = {};
   const angles = [0,0], omega = [0,0];
@@ -117,7 +124,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     ball.progress=returnAge/returnTime;
     if(returnAge>=returnTime){
       ball.mode='free';ball.progress=0;
+      const {vx,vy}=ball;
       ball.vx=80;ball.vy=480;
+      if(onImpact)impact('rail_exit',null,vx,vy);
       emit('rail_exit');resetDwell();
     }
   }
@@ -214,7 +223,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     // press drives up-table, a later shot crosses the table. No target lock.
     const friction=live ? Math.sign(omega[i])*0.23*impulse*(s/f.len)
       : clamp(slip*0.055,-0.22*close,0.22*close);
+    const {vx,vy}=ball;
     ball.vx+=nx*impulse+ny*friction; ball.vy+=ny*impulse-nx*friction;
+    if(onImpact)impact('flipper',i,vx,vy,close);
     // The independent strike channel never changes the original sound event.
     const upward=live && omega[i]*(f.up-f.rest)>0 && ny<0;
     if(!upward||direct!==i)direct=-1;
@@ -247,7 +258,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       if (close<=0) continue;
       direct=-1;
       const kick=close*(close>85?1.68:1);
+      const {vx,vy}=ball;
       ball.vx+=nx*kick; ball.vy+=ny*kick;
+      if(onImpact)impact('wall',rails.indexOf(segment),vx,vy,close);
       if (close>190) emit('wall',close/1500,undefined,0.064);
     }
   }
@@ -265,7 +278,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     const spent=softCalyx&&pillars&&type==='bumper'&&!!(openBuds&(1<<i));
     // A spent calyx is solid but no longer gives the ball an active kick.
     const rebound=spent ? close*0.56 : active ? clamp(0.70*close+495,710,1440) : close*0.54;
+    const {vx,vy}=ball;
     ball.vx+=nx*(close+rebound); ball.vy+=ny*(close+rebound);
+    if(onImpact)impact(type,i,vx,vy,close);
     if (!active) return;
 
     const hit=emit(type,Math.max(0.42,close/1250),i,0.14);
@@ -281,6 +296,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     if(!dist||rx*rx+ry*ry<=HEART.r**2)return; // no score on exit
     const u=unit(-(rx*dx+ry*dy)/dist);
     if((rx+u*dx)**2+(ry+u*dy)**2<=HEART.r**2){
+      if(onImpact)impact('heart',null,ball.vx,ball.vy);
       direct=-1;heartArmed=false;emit('heart');
       if(returnRail){
         lipReady=false;returnAge=0;
@@ -318,6 +334,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         into>300 && ball.vx<110 && ball.vy<155;
     const pull=!entry && lipReady && hasMagnet && magneticLip(rx,ry,ball.vx,ball.vy,dt);
     if (entry||pull) {
+      if(onImpact)impact('ramp',null,ball.vx,ball.vy);
       if(pull)emit('pull');
       direct=-1;lipReady=false;
       const power=unit(into/MAX_SPEED);
@@ -343,6 +360,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         (ball.x-magnet.x)**2+(ball.y-magnet.y)**2 < (magnet.r+0.5*R)**2) {
       direct=-1;
       magnetUntil=time+2.65;
+      const {vx,vy}=ball;
       const hit=emit('magnet');
       if(state.magnetReady){
         // A shallow ballistic skip off the opposite side rail. Account for
@@ -358,8 +376,10 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         ball.vx=-860-420*drive+120*bias;
         ball.vy=-205-385*drive-180*bias;
       }
+      if(onImpact)impact('magnet',null,vx,vy);
     }
     if (ball.y>=vine.y && hasVine && input.shield && !vineUsed && ball.vy>0) {
+      const {vx,vy}=ball;
       // Arc over the flipper tips to the side return, below the ramp.
       // The vine buys another shot; it's not itself a scoring shot.
       direct=-1;lipReady=false;vineUsed=true;
@@ -369,11 +389,14 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         ball.vx=144+(vine.x-ball.x)*1.15;ball.vy=-1020;
         magnetUntil=Math.max(magnetUntil,time+2.65);
       }else{ball.vy=-1010;ball.vx=ball.x>vine.x?-420:420;}
+      if(onImpact)impact('vine',null,vx,vy);
       emit('vine');
     }
     if (ball.y>=DRAIN.y) {
       direct=-1;lipReady=false;
+      const {vx,vy}=ball;
       ball.mode='drained'; ball.vx=ball.vy=0;
+      if(onImpact)impact('drain',null,vx,vy);
       emit('drain'); return;
     }
 
@@ -385,7 +408,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     if (held || (ball.x-slowX)**2+(ball.y-slowY)**2>1600) resetDwell();
     else if (time-slowAt>2.1 && time-assistedAt>2.1) {
       direct=-1;lipReady=false;
+      const {vx,vy}=ball;
       ball.vx=ball.x<520?530:-530; ball.vy=-670;
+      if(onImpact)impact('rescue',null,vx,vy);
       assistedAt=time; resetDwell(); emit('rescue');
     }
   }
@@ -410,6 +435,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     // < 12px per substep: well below R. Never fast-forward an unbounded dt.
     const count=Math.ceil(Math.min(seconds,1/15)*360), dt=Math.min(seconds,1/15)/count;
     for (let n=0; n<count; n++) {
+      substep=n;
       time+=dt;
       state.magnetReady=heldTime>=.18&&time>magnetUntil;
       moveFlippers(dt,input);
