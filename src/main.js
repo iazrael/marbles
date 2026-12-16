@@ -54,7 +54,7 @@ function checkpoint(){
 }
 function newPhysics(){
   const layoutSeed=shifting?Math.floor(Math.random()*4294967296):undefined;
-  trace=regularTrace=newTrace({layoutSeed,practice:false});
+  trace=regularTrace=newTrace({layoutSeed,practice:false,openingFeed:true});
   return createPhysics({observe,polish,shifting,layoutSeed,onImpact:trace?.impact});
 }
 let p=newPhysics();
@@ -135,7 +135,7 @@ function launchBall(force){
   const e=fire(run); if(!e)return;
   meter?.launch(run.number);
   trace?.action('launch',force,run.number);
-  p.launch(force);setCharge(false);activeTime=0;
+  p.launch(force,{feed:shifting&&run.saver});setCharge(false);activeTime=0;
   post(e);silence();hud();
 }
 function endControl(id,cancel=false){
@@ -531,6 +531,7 @@ function draw(dt){
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,
     flowerRest:shifting&&!drill?p.flowerRest():0,
+    openingLeaf:shifting&&!drill&&p.openingLeaf(),
     magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
     polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&lit===lampMask(run)?1-run.opening/HEART.opening:0,
     lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches,

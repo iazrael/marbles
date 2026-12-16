@@ -114,6 +114,11 @@ function drain(s, out) {
 export function applyHit(s, e, posts) {
   const out=[];
   if (s.phase !== 'playing') return out;
+  if (e.type==='launch_feed') {
+    // This replaces launch protection for the current ball, not the paid vine.
+    s.saver=false;s.protection=0;s.exitingLauncher=false;
+    return out;
+  }
   if (e.type==='drain') { drain(s,out); return out; }
   if (e.type==='heart' && canHitHeart(s)) {
     clearPowers(s);

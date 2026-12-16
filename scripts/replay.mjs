@@ -13,7 +13,7 @@ function pressed(ranges,step){
 }
 
 export function replay({launches,choices=[]}, {
-  aim=false,observe=false,polish=false,shifting=false,layoutSeed,physics=createPhysics,logic=rules,onStep
+  aim=false,observe=false,polish=false,shifting=false,openingFeed=false,layoutSeed,physics=createPhysics,logic=rules,onStep
 }={}){
   const p=physics({observe,polish,shifting,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
@@ -37,7 +37,7 @@ export function replay({launches,choices=[]}, {
       left:pressed(left,step),right:pressed(right,step)});
     for(let n=-ready;n<0;n++)p.step(STEP,input(n));
     record(-1,logic.fire(game));
-    p.launch(power);
+    p.launch(power,{feed:openingFeed&&game.saver});
     meter?.launch(game.number);
     for(let n=0;game.phase==='playing';n++){
       if(n>=120/STEP)throw Error('No drain at launch '+launch+' within 120 s');

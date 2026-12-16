@@ -24,6 +24,8 @@ body[data-shifting-pillars]:not([data-classic-table]){--table-photo:none}
 #field,.garden{display:block;width:100%;position:absolute;top:var(--top);height:calc(100% - var(--top) - var(--bottom));pointer-events:none}
 .garden{overflow:hidden}
 .garden>div{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);background-repeat:no-repeat}
+.garden .opening-leaf[data-sheet="vine"]{background-size:100% auto!important;background-position:center!important}
+.garden .opening-leaf{filter:saturate(.8) brightness(1.24) drop-shadow(0 4px 3px #061911bd)}
 .garden .flower,.garden .lotus{filter:drop-shadow(1px 3px 2px #061911bb)}
 .garden .flower[data-calyx="true"]{filter:drop-shadow(0 1px 1px #091c0f) drop-shadow(1px 3px 3px #061911b0)}
 #table:after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,#02100fd4,#061110df calc(var(--top) - 10px),#06111000 calc(var(--top) + var(--w)*.082),transparent calc(100% - var(--bottom) - var(--w)*.11),#06110ff2 calc(100% - var(--bottom) + 8px),#061411c9);pointer-events:none}

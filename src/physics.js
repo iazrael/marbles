@@ -63,7 +63,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   function impact(type,i,vx,vy,normalSpeed){
     onImpact?.(substep,type,i,ball,vx,vy,normalSpeed);
   }
-  let direct,aperture,lipReady,heartArmed;
+  let direct,aperture,lipReady,heartArmed,feedArmed;
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
@@ -82,7 +82,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     Object.assign(ball,{x:LAUNCH.x,y:LAUNCH.y,vx:0,vy:0,mode:'ready',progress:0});
     for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
     flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
-    direct=-1;aperture=lipReady=heartArmed=false;
+    direct=-1;aperture=lipReady=heartArmed=feedArmed=false;
     cancelHold();
     time=magnetUntil=0; vineUsed=false; assistedAt=-10;
     for (const key in quietUntil) delete quietUntil[key];
@@ -104,8 +104,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     entryX=ball.x-curve.nodes[0].x; entryY=ball.y-curve.nodes[0].y;
     ball.mode=mode; ball.progress=0;
   }
-  function launch(power) {
+  function launch(power,{feed=false}={}) {
     if (ball.mode!=='ready') return;
+    feedArmed=feed&&!!pillars;
     const pull=0.02 + 0.98*unit(power);
     startPath('launch',launchPath,1390+780*pull,pull);
     ball.vy=-speed;
@@ -214,6 +215,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     const arm=omega[i]*s*(ax*ny-ay*nx);
     const close=arm-(ball.vx*nx+ball.vy*ny);
     if (close<=0) return;
+    // A catch on the paddle face counts; grazing the extreme tip into the
+    // drain is not a playable arrival.
+    if(close>=120||(ny<-.35&&s<f.len-5))feedArmed=false;
     const live=arm>100;
     const e=live?0.56:close<100?0:0.37;
     const impulse=close*(1+e);
@@ -379,6 +383,18 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       }
       if(onImpact)impact('magnet',null,vx,vy);
     }
+    // As a short ball-saving leaf lifts from the lower gutter, its first
+    // contact redirects an untouched launch to the right paddle. No lock-on
+    // in flight and no reuse after a real paddle contact or a first feed.
+    if (feedArmed&&ball.y>=vine.y&&ball.vy>0&&Math.abs(ball.x-DRAIN.x)<105) {
+      const {vx,vy}=ball;
+      feedArmed=false;
+      direct=-1;lipReady=heartArmed=false;
+      ball.vx=(735-ball.x)*1.01;
+      ball.vy=-850;
+      if(onImpact)impact('launch_feed',null,vx,vy);
+      emit('launch_feed');resetDwell();
+    }
     if (ball.y>=vine.y && hasVine && input.shield && !vineUsed && ball.vy>0) {
       const {vx,vy}=ball;
       // Arc over the flipper tips to the side return, below the ramp.
@@ -459,5 +475,6 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   park();
   // Read the same lockout used for capture, including the rescue-vine extension.
   const flowerRest=()=>Math.max(0,magnetUntil-time);
-  return { state, pillars, flowerRest, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
+  const openingLeaf=()=>feedArmed&&ball.mode==='free'&&ball.y>1010&&ball.vy>0&&Math.abs(ball.x-DRAIN.x)<175;
+  return { state, pillars, flowerRest, openingLeaf, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
 }

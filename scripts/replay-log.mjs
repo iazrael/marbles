@@ -34,7 +34,7 @@ export function simulate(log){
           break;
         case 'launch':
           if(!p||!Number.isFinite(a)||a<0||a>1||b!==run.number||!fire(run))invalid();
-          p.launch(a);
+          p.launch(a,{feed:log.openingFeed===true&&run.saver});
           break;
         case 'choose':
           if(!p||!choose(run,a))invalid();

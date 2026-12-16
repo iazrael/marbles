@@ -160,6 +160,8 @@ export function createSound(startMuted = false, shifting = false) {
         }
         if(e.cradle){bell(x,554.36,.10,.45);bell(217,369.99,.09,.52,.13);break;}
         impulse(x,[[247,.108,.48,990],[332,.09,.29,498]]); break;
+      case 'launch_feed':
+        bell(x,392,.09,.42);bell(x,523.25,.1,.38,.07);break;
       case 'vine': case 'save':
         [294,440,587.33].forEach((f,i)=>bell(x,f,.126,.68,i*.06)); break;
       case 'grow':

@@ -2,7 +2,7 @@
 // live above it in the DOM, with a local cut-out for the projected silver ball.
 import { createCup } from './spring-cup.js';
 import { createPollen } from './pollen.js';
-import { HEART, R, W } from './contract.js';
+import { HEART, SOCKETS, R, W } from './contract.js';
 
 export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','spring-cup-motion'];
 const fallFraction=30/48; // 250 ms of the existing 400 ms rack transition.
@@ -38,11 +38,14 @@ export function createGarden(field,Y,images){
   const husks=Array.from({length:5},()=>part('husk'));
   const cup=createCup(part,sprite,Y);
   const pollen=createPollen(part,sprite);
+  const openingLeaf=part('opening-leaf');
+  let leafStarted=-100,leafCaught=-100,leafReady=false;
   const brokenAt=Array(5).fill(-100), tappedAt=Array(5).fill(-100);
   let previous=0;
   function reset(){
     pollen.reset();
     previous=0;
+    leafStarted=leafCaught=-100;leafReady=false;openingLeaf.hidden=true;
     cup.reset();
     brokenAt.fill(-100);
     tappedAt.fill(-100);
@@ -57,6 +60,7 @@ export function createGarden(field,Y,images){
     if(!images[name]){
       sheet='garden-core';
       if(name==='garden-flower')cell=index===0?0:1;
+      else if(name==='vine')cell=1; // a low jade leaf while detailed art arrives
       else if(name==='heart-bloom'||name==='lotus-pool-wave')cell=2;
       else if(name==='lotus-rise'&&index===15)cell=3;
       else {el.hidden=true;return;}
@@ -64,7 +68,7 @@ export function createGarden(field,Y,images){
     if(el.hidden)el.hidden=false;
     const y=Y(p.y)+offsetY, changed=el.dataset.sheet!==sheet;
     if(el.dataset.art!==name)el.dataset.art=name;
-    const n=sheet==='garden-core'?2:sheet==='heart-bloom'?1:4;
+    const n=sheet==='garden-core'?2:(sheet==='heart-bloom'||sheet==='vine')?1:4;
     if(changed){
       el.dataset.sheet=sheet;
       el.style.backgroundImage='url("'+images[sheet].src+'")';
@@ -102,9 +106,19 @@ export function createGarden(field,Y,images){
     const {heartOpen,reducedMotion,lit,time}=f;
     const ball=f.drill?.result?.success?{...f.ball,mode:'drained'}:f.ball;
     for(const e of events){
+      if(e.type==='launch'){leafCaught=leafStarted=-100;leafReady=false;}
+      if(e.type==='launch_feed')leafCaught=time;
       if(e.type==='bloom'){previous=0;tappedAt.fill(-100);}
       if(e.type==='bumper'&&e.spent)tappedAt[e.i]=time;
     }
+    if(f.openingLeaf&&!leafReady)leafStarted=time;
+    leafReady=f.openingLeaf;
+    const fadeLeaf=Math.max(0,1-(time-leafCaught)/.46);
+    if(f.openingLeaf||fadeLeaf>0){
+      const span=f.reducedMotion?1:Math.min(1,.25+(time-leafStarted)/.18);
+      openingLeaf.style.opacity=String(f.openingLeaf ? .64 : fadeLeaf);
+      sprite(openingLeaf,'vine',0,SOCKETS.vine,226*Math.max(.66,span),height,ball,12*(1-span));
+    }else if(!openingLeaf.hidden)openingLeaf.hidden=true;
     const wave=heartOpen>0||motion&&motion.progress<fallFraction;
     const ripple=reducedMotion?4:Math.floor(time*16/1.1)%16;
     sprite(water,wave?'lotus-pool-wave':'heart-bloom',wave?ripple:0,HEART,192,height,ball);
