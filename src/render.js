@@ -7,7 +7,7 @@ import { marks } from './aim.js';
 // living rack uses a clean plate from frame one. The silver ball is painted last.
 import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH, HEART } from './contract.js';
 import { createKinetics } from './kinetics.js';
-import { stormVine } from './storm-vine.js';
+import { pollenArt } from './pollen.js';
 import { coilWidth, coilPin, coilCorona, coilY, drawCoil } from './electric.js';
 
 const TAU=Math.PI*2;
@@ -148,7 +148,7 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
 
 export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false}={}) {
   const projection=polish?heartBands:bands;
-  const required=shifting?[...layers,'conservatory-shift',...gardenArt,'storm-vine']:layers;
+  const required=shifting?[...layers,'conservatory-shift',...gardenArt,...pollenArt]:layers;
   const images=Object.fromEntries(await Promise.all(required.map(loadAsset)));
   const c=canvas.getContext('2d',{alpha:false});
   const base=document.createElement('canvas');
@@ -172,11 +172,11 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
   };
   const garden=shifting?createGarden(canvas,Y,images):null;
   const kinetics=createKinetics(c,Y,light,rampDots,terminal);
-  let railExit=-100,stormBurst=-100;
+  let railExit=-100;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
-    railExit=stormBurst=-100;kinetics.reset();garden?.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
+    railExit=-100;kinetics.reset();garden?.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
   };
   // Flush, inlaid, visibly unoccupied docking points. No false raised collision.
   function socket(ctx,key){
@@ -234,10 +234,10 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       const phase=(t*.55-i/rampDots.length+2)%1;
       const activated=f.time-rampGlow<.92;
       const alpha=activated ? .18:.08+.16*Math.pow(phase,4);
-      light(activated?color.ice:color.gold,x,Y(y),53,41,alpha);
+      light(activated&&!f.pillars?color.ice:color.gold,x,Y(y),53,41,alpha);
     }
     const pulse=f.reducedMotion ? .5:.5+.5*Math.sin(4*t);
-    light(f.charged?color.ice:color.gold,RAMP.x,Y(RAMP.y),56,42,.17+.13*pulse);
+    light(f.charged&&!f.pillars?color.ice:color.gold,RAMP.x,Y(RAMP.y),56,42,.17+.13*pulse);
     if(f.pillars){c.restore();return;}
     for(const [i,post] of BUMPERS.entries()){
       c.save();
@@ -316,12 +316,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const sz=1-(1-grow)**3+Math.sin(grow*Math.PI)*.05;
     if(sz<.001)return;
     const coil=key==='coil',mag=key==='magnet';
-    if(mag&&f.pillars)return;
-    if(coil&&f.pillars){
-      c.save();c.translate(x,y);c.scale(sz,sz);
-      stormVine(c,light,images['storm-vine'],{retract,charged:f.charged,seed:f.seed==='coil',age:f.time-stormBurst,reduced:f.reducedMotion});
-      c.restore();return;
-    }
+    if((coil||mag)&&f.pillars)return;
     const half=coil?coilWidth/2:mag?100:123;
     const width=half*2, height=images[key].height*width/images[key].width;
     const hit=clamp(1-(f.time-(coil?coilHit:magHit))/.29);
@@ -382,11 +377,11 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       if(type==='bumper')hits[e.i]=t;
       if(type==='grow')grown[e.module]=t;
       if(type==='coil')coilHit=t;
-      if(f.pillars&&type==='discharge'&&e.source==='coil'){stormBurst=t;continue;}
-      if(f.pillars&&(type==='magnet'||type==='pull'||type==='grow'&&e.module==='magnet'))continue;
+      if(type==='ramp')rampGlow=t;
+      if(f.pillars&&(type==='discharge'||type==='ramp'||type==='magnet'||type==='pull'||
+        type==='seed'&&e.source==='coil'||type==='grow'&&['coil','magnet'].includes(e.module)))continue;
       if(type==='magnet')magHit=t;
       if(type==='vine')vinePop=t;
-      if(type==='ramp')rampGlow=t;
       if(type==='bloom'){
         surge=t;
         if(!f.pillars&&!f.reducedMotion)for(const [px,py] of [[315,410],[740,405],[172,905],[892,905],[535,574]])burst(px,py,t+.47,'#ffe4b8',9,'petal');
@@ -451,9 +446,10 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     if(b.mode==='drained'){haveBall=false;trail.length=0;return;}
     const charged=f.charged||b.mode==='ramp';
     const x=b.x,y=Y(b.y),speed=Math.hypot(b.vx,b.vy);
-    const aura=f.seed==='coil'?color.ice:f.seed==='vine'?color.jade:
+    const chargeTint=f.pillars?color.gold:color.ice;
+    const aura=f.seed==='coil'?chargeTint:f.seed==='vine'?color.jade:
       f.receiving==='magnet'?(f.pillars?'#ff986a':color.lavender):f.receiving==='vine'?color.jade:null;
-    const tint=charged?color.ice:aura||'#d5ecfd';
+    const tint=charged?chargeTint:aura||'#d5ecfd';
     c.save();
     if(haveBall&&f.dt>0&&speed>50&&!f.reducedMotion&&Math.hypot(x-previousX,y-previousY)<172){
       trail.push({x:previousX,y:previousY,t:f.time});
@@ -481,7 +477,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     oval(c,x+3,y+19,21,10,'#0007');
     c.globalCompositeOperation='lighter';
     light(tint,x,y,charged?74:46,charged?65:42,charged ? .64:.32);
-    if(f.seed&&!charged){
+    if(f.seed&&!charged&&!(f.pillars&&f.seed==='coil')){
       const a=f.reducedMotion?0:f.time*3.2;
       light(aura,x,y,68,68,.57);
       // A paired crescent travels with the ball. Full charge retains its
@@ -499,7 +495,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     c.globalCompositeOperation='screen';
     light('#dcecff',x-6+7*Math.sin(b.x*.016),y-10,12,8,.62);
     c.restore();
-    oval(c,x,y,R,R,null,charged?'#76fbff':'#f9f4d9cd',charged?2.9:1.5);
+    oval(c,x,y,R,R,null,charged?(f.pillars?'#ffdc7c':'#76fbff'):'#f9f4d9cd',charged?2.9:1.5);
     c.restore();
   }
   function render(f,events=[]){

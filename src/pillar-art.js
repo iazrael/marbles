@@ -1,6 +1,7 @@
 // The table still paints the original ball. These transparent 4×4 WebP sheets
 // live above it in the DOM, with a local cut-out for the projected silver ball.
 import { createCup } from './spring-cup.js';
+import { createPollen } from './pollen.js';
 import { HEART, R, W } from './contract.js';
 
 export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','spring-cup-motion'];
@@ -36,9 +37,11 @@ export function createGarden(field,Y,images){
   const flowers=Array.from({length:5},()=>part('flower'));
   const husks=Array.from({length:5},()=>part('husk'));
   const cup=createCup(part,sprite,Y);
+  const pollen=createPollen(part,sprite);
   const brokenAt=Array(5).fill(-100);
   let previous=0;
   function reset(){
+    pollen.reset();
     previous=0;
     cup.reset();
     brokenAt.fill(-100);
@@ -61,6 +64,7 @@ export function createGarden(field,Y,images){
     el.style.top=(100*y/height)+'%';
     el.style.width=(100*size/W)+'%';
     // Only near the ball: the aperture includes the original silver bevel.
+    if(!ball)return; // A pre-cut overlay attached to the silver ball itself.
     const dx=ball.x-p.x,dy=Y(ball.y)-y;
     const overlap=ball.mode!=='drained'&&Math.abs(dx)<size/2+R&&Math.abs(dy)<size/2+R;
     const radius=(R+1)*100/size+'%';
@@ -106,6 +110,7 @@ export function createGarden(field,Y,images){
       sprite(el,'garden-flower',index,p,192*p.r/53,height,ball);
     }
     cup.draw(f,height,events);
+    pollen.draw(f,height,events);
     previous=lit;
   }
   return {draw,reset};

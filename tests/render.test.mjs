@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRenderer, projectY } from '../src/render.js';
-import { stormVineLayout } from '../src/storm-vine.js';
+import { pollenArt } from '../src/pollen.js';
 import { gardenArt } from '../src/pillar-art.js';
 import { createPillars } from '../src/pillars.js';
 import { W,H,FLIPPERS,BUMPERS,SOCKETS,LAUNCH,R } from '../src/contract.js';
@@ -28,7 +28,7 @@ function metadata(uri) {
 test('Table is registered to physical coordinates; all add-on art retains an alpha channel',()=>{
   const inspect=id=>metadata(new URL('../assets/'+id+'.webp',import.meta.url));
   assert.deepEqual(inspect('conservatory'),{width:W,height:H,alpha:false});
-  for(const id of [...Object.keys(SOCKETS),...gardenArt,'storm-vine']){
+  for(const id of [...Object.keys(SOCKETS),...gardenArt,...pollenArt,'pollen-pod']){
     assert.equal(inspect(id).alpha,true,id);
   }
   for(const name of gardenArt.filter(id=>id!=='heart-bloom')){
@@ -139,7 +139,7 @@ test('Renderer follows live physics: one round ball, then drain, growth and rest
   assert.deepEqual(frame({type:'reset'}),['conservatory','chrome']);
 });
 
-test('short screen: the vine clears all five-post racks without moving its root',async()=>{
+test('short screen: the pollen pod clears all five-post racks without moving its collision centre',async()=>{
   mockBrowser();
   const surface=canvas(), renderer=await createRenderer(surface,{polish:true,shifting:true});
   renderer.resize(W,H,1);
@@ -156,15 +156,14 @@ test('short screen: the vine clears all five-post racks without moving its root'
     seen.add(layout);
     surface.art.length=0;
     renderer.render(frame);
-    const vines=surface.art.filter(([name])=>name==='storm-vine');
-    assert.equal(vines.length,1);
-    assert.ok(!surface.art.some(([name])=>name==='coil'));
-    const [,left,localTop,w,h]=vines[0], top=SOCKETS.coil.y+localTop;
-    for(const p of posts)if(p.y<400)assert.ok(p.y+60*p.r/53<top);
-    assert.ok(Math.abs(left+w*.336+14)<1e-6);
-    assert.ok(Math.abs(localTop+h*.826-24)<1e-6);
-    const idle=stormVineLayout(0), tucked=stormVineLayout(104);
-    assert.ok(tucked.top>idle.top && Math.abs(tucked.top+tucked.h*.826-idle.top-idle.h*.826)<1e-6);
+    const pod=surface.overlay.children.find(el=>el.className==='pollen-pod');
+    assert.ok(!surface.art.some(([name])=>name==='coil'||pollenArt.includes(name)));
+    assert.equal(pod.dataset.art,'pollen-hit');
+    assert.equal(pod.dataset.frame,'0');
+    assert.ok(!pod.hidden);
+    assert.equal(parseFloat(pod.style.left),100*SOCKETS.coil.x/W);
+    assert.equal(parseFloat(pod.style.top),100*SOCKETS.coil.y/H);
+    for(const p of posts)assert.ok(Math.hypot(p.x-SOCKETS.coil.x,p.y-SOCKETS.coil.y)>p.r+SOCKETS.coil.r);
     assert.equal(surface.depth,0);
   }
   assert.equal(seen.size,4);
@@ -231,4 +230,47 @@ test('a blocked socket is never a raised flower; additions keep the other flower
   assert.deepEqual(draw([{type:'reset'}]),['0','0','0']);
   assert.equal(surface.overlay.children[0].dataset.art,'heart-bloom');
   assert.ok(surface.overlay.children[1].hidden,'reset removes the lotus');
+});
+
+test('pollen follows only a real seed or full charge, then lands on just the awarded flowers',async()=>{
+  mockBrowser();
+  const surface=canvas(),renderer=await createRenderer(surface,{polish:true,shifting:true});
+  renderer.resize(W,H,1);
+  const f={time:1,dt:1/60,phase:'playing',modules:['coil'],lit:0,heartOpen:0,
+    angles:FLIPPERS.map(b=>b.rest),power:0,ball:{...SOCKETS.coil,mode:'free',vx:2,vy:3},
+    pillars:createPillars(17).state,lampCount:3,blooms:0,reducedMotion:false};
+  const all=cls=>surface.overlay.children.filter(el=>el.className===cls);
+  const [pod]=all('pollen-pod'),[dust]=all('pollen-coat'),sprays=all('pollen-spray');
+  renderer.render(f,[{type:'coil'}]);
+  assert.ok(dust.hidden&&pod.style.maskImage.includes('50% 50%'));
+  f.seed='coil';f.time+=.05;f.ball.x=640;
+  renderer.render(f,[{type:'seed',source:'coil'}]);
+  assert.ok(!dust.hidden);
+  assert.equal(dust.dataset.frame,'0');
+  assert.equal(parseFloat(dust.style.left),100*f.ball.x/W);
+  f.seed=null;f.lit=5;
+  renderer.render(f,[{type:'discharge',source:'bumper',lamps:5,seed:'coil'}]);
+  assert.equal(dust.hidden,true);
+  assert.deepEqual(sprays.map(el=>!el.hidden),[true,false,true,false,false]);
+  f.time+=.4;f.charged=true;
+  renderer.render(f);
+  assert.equal(dust.dataset.frame,'1');
+  assert.equal(pod.dataset.frame,'15');
+  assert.ok(sprays.every(el=>el.hidden));
+  f.charged=false;f.lit=7;
+  renderer.render(f,[{type:'coil'},{type:'discharge',source:'coil',lamps:2}]);
+  assert.equal(pod.dataset.frame,'9');
+  assert.equal(dust.hidden,true);
+  assert.deepEqual(sprays.map(el=>!el.hidden),[false,true,false,false,false]);
+  f.time+=.5;
+  renderer.render(f,[{type:'discharge',source:'bumper',seed:'vine',lamps:4}]);
+  assert.equal(sprays[2].style.filter,'hue-rotate(52deg)');
+  renderer.render(f,[{type:'discharge',source:'bumper',seed:'coil',lamps:4}]);
+  assert.equal(sprays[2].style.filter,'');
+  f.reducedMotion=true;renderer.render(f);
+  assert.equal(pod.dataset.frame,'0');
+  assert.ok(sprays.every(el=>el.hidden));
+  f.modules=[];f.time=0;renderer.render(f,[{type:'reset'}]);
+  assert.equal(pod.hidden,true);
+  assert.ok(sprays.every(el=>el.hidden));
 });

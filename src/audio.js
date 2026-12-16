@@ -123,14 +123,25 @@ export function createSound(startMuted = false, shifting = false) {
       case 'rail_exit':
         impulse(x,[[315,.094,.14,140],[1318.5,.047,.22]],[1830,.095,.062]);break;
       case 'ramp':
+        if(shifting){
+          [440,587.33,740,880].forEach((f,i)=>bell(x+i*96,f,.103,.52,i*.082));
+          break;
+        }
         impulse(x,[[220,.087,.64,1760]],[1100,.09,.56]);
         [440,587.33,740,880].forEach((f,i)=>bell(x+i*96,f,.095,.52,i*.082)); break;
       case 'coil': case 'discharge':
+        if(shifting){
+          // A wooden pop, then pollen falling in a soft ascending cascade.
+          if(type==='coil')impulse(x,[[325,.145,.112,150]],[1610,.11,.063]);
+          else [880,1108.73,1318.51].forEach((f,i)=>bell(x,f,.087,.51,i*.045));
+          break;
+        }
         impulse(x,[[850,.086,.24,114,'triangle'],[2120,.043,.23,310]],[3370,.18,.18,.6]);
         if (type==='discharge') bell(x,1174.66,.13,.8,.05);
         break;
       case 'seed':
         if(e.source==='vine')bell(x,739.99,.10,.43);
+        else if(shifting)bell(x,880,.09,.34,.028);
         else impulse(x,[[490,.1,.22,1750,'triangle']],[2600,.073,.14]);
         break;
       case 'magnet':
