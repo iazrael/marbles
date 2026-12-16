@@ -155,9 +155,9 @@ export function nightLily(c,Y,light,images,f,age){
   const {x,y,r}=HEART;
   const ready=f.heartOpen===1;
   const reduced=f.reducedMotion;
-  const won=age>=0&&age<.68&&!f.heartOpen&&!reduced;
-  const reveal=won?clamp((.68-age)/.28):f.heartOpen;
-  const u=reduced?Number(ready):reveal*reveal*(3-2*reveal);
+  const won=age>=0&&age<(reduced?.77:1.02)&&!f.heartOpen;
+  const reveal=won?1:f.heartOpen;
+  const u=reduced?Number(ready||won):reveal*reveal*(3-2*reveal);
   c.save();c.translate(x,Y(y));
   // Always draw the same shallow-water bed. The leaf cover changes, not
   // the position, shape, or brightness of the floor and its reflection.
@@ -179,8 +179,27 @@ export function nightLily(c,Y,light,images,f,age){
     }
   }
   if(won){
-    const t=age/.68;
-    pondRipple(c,r*(.28+1.10*(1-(1-t)**2)),.94*(1-t));
+    // The hit opens an actual cup of petals, then spreads it onto the pool
+    // surface. This is drawn under the active ball and never gates input.
+    const smooth=v=>{const t=clamp(v);return t*t*(3-2*t);};
+    const alpha=reduced?1:1-smooth((age-.68)/.34);
+    if(reduced)pondRipple(c,r*.88,.47);
+    else{
+      for(const offset of [0,.12]){
+        const t=(age-offset)/.57;
+        if(t>=0&&t<1)pondRipple(c,r*(.24+1.16*(1-(1-t)**2)),.75*(1-t));
+      }
+    }
+    const spread=reduced?1:smooth((age-.12)/.24);
+    const lift=reduced?1:smooth((age-.037)/.14);
+    const art=(id,w,h,a)=>{
+      if(!images[id]||a<=.001)return;
+      c.save();c.globalAlpha=a*alpha;
+      c.drawImage(images[id],-w/2,-h/2+8,w,h);
+      c.restore();
+    };
+    art('water-lily-bud',139*lift,154*lift,lift*(1-spread));
+    art('water-lily',173+37*spread,201+9*spread,spread);
   }
   c.restore();
 }

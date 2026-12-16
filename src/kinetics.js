@@ -195,7 +195,7 @@ export function createKinetics(c,Y,light,ramp,terminal){
       else if(q.type==='ramp')charge(age);
       else if(q.type==='seed'){
         const p=project([q.x,q.y]),u=age/.32;
-        if(q.source==='coil'&&terminal){
+        if(q.source==='coil'&&terminal&&!q.local){
           const spine=boltTrace(terminal(),p,[[.18,-11],[.34,12],[.51,-7],[.78,9]]);
           filament(c,revealTrace(spine,ease(u*4)),4.7,fade(u,.24,1));
         }

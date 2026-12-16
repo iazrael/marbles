@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRenderer, projectY } from '../src/render.js';
+import { stormVineLayout } from '../src/storm-vine.js';
 import { createPillars } from '../src/pillars.js';
 import { W,H,FLIPPERS,BUMPERS,SOCKETS,LAUNCH,R } from '../src/contract.js';
 
@@ -26,7 +27,7 @@ function metadata(uri) {
 test('Table is registered to physical coordinates; all add-on art retains an alpha channel',()=>{
   const inspect=id=>metadata(new URL('../assets/'+id+'.webp',import.meta.url));
   assert.deepEqual(inspect('conservatory'),{width:W,height:H,alpha:false});
-  for(const id of [...Object.keys(SOCKETS),'bud','blossom','heart-bud','heart-bloom']){
+  for(const id of [...Object.keys(SOCKETS),'bud','blossom','heart-bud','heart-bloom','water-lily','water-lily-bud','storm-vine']){
     assert.equal(inspect(id).alpha,true,id);
   }
   assert.equal(inspect('chrome').width,inspect('chrome').height);
@@ -125,7 +126,7 @@ test('Renderer follows live physics: one round ball, then drain, growth and rest
   assert.deepEqual(frame({type:'reset'}),['conservatory','chrome']);
 });
 
-test('short screen: the coil crown clears all five-post racks without moving its foot',async()=>{
+test('short screen: the vine clears all five-post racks without moving its root',async()=>{
   mockBrowser();
   const surface=canvas(), renderer=await createRenderer(surface,{polish:true,shifting:true});
   renderer.resize(W,H,1);
@@ -142,11 +143,15 @@ test('short screen: the coil crown clears all five-post racks without moving its
     seen.add(layout);
     surface.art.length=0;
     renderer.render(frame);
-    const slices=surface.art.filter(([name])=>name==='coil');
-    assert.equal(slices.length,3);
-    const top=SOCKETS.coil.y+slices[0][6],bottom=slices.at(-1);
+    const vines=surface.art.filter(([name])=>name==='storm-vine');
+    assert.equal(vines.length,1);
+    assert.ok(!surface.art.some(([name])=>name==='coil'));
+    const [,left,localTop,w,h]=vines[0], top=SOCKETS.coil.y+localTop;
     for(const p of posts)if(p.y<400)assert.ok(p.y+60*p.r/53<top);
-    assert.ok(Math.abs(bottom[6]+bottom[8]-(SOCKETS.coil.r+.04*304*456/370))<1e-6);
+    assert.ok(Math.abs(left+w*.336+14)<1e-6);
+    assert.ok(Math.abs(localTop+h*.826-24)<1e-6);
+    const idle=stormVineLayout(0), tucked=stormVineLayout(104);
+    assert.ok(tucked.top>idle.top && Math.abs(tucked.top+tucked.h*.826-idle.top-idle.h*.826)<1e-6);
     assert.equal(surface.depth,0);
   }
   assert.equal(seen.size,4);

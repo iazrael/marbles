@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { stormVine } from '../src/storm-vine.js';
 import { nightLily } from '../src/iris.js';
 import { createGarden } from '../src/pillar-art.js';
 import { HEART } from '../src/contract.js';
@@ -43,4 +44,32 @@ test('plants use their bumper anchors and shape states rather than base rings',(
   ]);
   assert.deepEqual(ops.filter(x=>x[0]==='drawImage').map(x=>x[1]),['bud','flower']);
   assert.equal(ops.filter(x=>x[0]==='ellipse').length,0);
+});
+
+test('flower cups, spreads and fades only inside the successful capture cue',()=>{
+  const art=(age,patch={})=>{
+    const {c,ops}=recorder();
+    nightLily(c,y=>y,noLight,{...images,'water-lily':'full','water-lily-bud':'cup'},{...frame,...patch},age);
+    return ops.filter(x=>x[0]==='drawImage').map(x=>x[1]);
+  };
+  assert.deepEqual(art(-1,{heartOpen:1}),['water']);
+  assert.deepEqual(art(.09),['water','cup']);
+  assert.deepEqual(art(.2),['water','cup','full']);
+  assert.deepEqual(art(.42),['water','full']);
+  assert.deepEqual(art(.05,{reducedMotion:true}),['water','full']);
+  assert.deepEqual(art(1.1),['water','leaf']);
+});
+
+test('vine has local arc only while discharging, static feedback in reduced motion',()=>{
+  const arc=(age,flags={})=>{
+    const {c,ops}=recorder();
+    stormVine(c,noLight,'vine',{retract:0,age,...flags});
+    assert.equal(ops.filter(x=>x[0]==='drawImage').length,1);
+    return ops.filter(x=>x[0]==='lineTo');
+  };
+  assert.equal(arc(-1,{charged:true}).length,0);
+  assert.equal(arc(-1,{seed:true}).length,0);
+  assert.ok(arc(.1).length>1);
+  assert.equal(arc(.24).length,0);
+  assert.equal(arc(.08,{reduced:true}).length,0);
 });

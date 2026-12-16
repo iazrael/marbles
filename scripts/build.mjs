@@ -46,7 +46,7 @@ for (const path of ['style.css','src','prototype','assets']) {
 // Both three-ball editions keep document-relative choice card thumbnails.
 for (const page of ['', 'three-ball/']) {
   await mkdir(new URL(page+'assets/', out), {recursive:true});
-  for (const part of ['coil','magnet','vine']) {
+  for (const part of ['coil','magnet','vine',...(page===''?['storm-vine']:[])]) {
     const name = 'assets/'+part+'.webp';
     await cp(new URL(name, root), new URL(page+name, out));
   }
