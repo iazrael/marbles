@@ -30,8 +30,9 @@ function shell(page, base, label, script) {
 
 const shifting = html
   .replace('<body>', '<body data-shifting-pillars>')
-  .replace('三颗银球，三盏花灯', '三颗银球，三至五盏花灯')
-  .replace('左侧琥珀坡道，顶部三盏花灯', '左侧琥珀坡道，点亮所有花灯后可击入机心');
+  .replace('三颗银球，三盏花灯', '三颗银球，击破花苞，打中白荷')
+  .replace('点亮三盏花灯', '击破花苞 0 / 3')
+  .replace('左侧琥珀坡道，顶部三盏花灯', '左侧琥珀坡道，击破所有花苞后可击中白荷');
 await writeFile(new URL('index.html', out),
   shell(shifting, './'+runtime, version, './src/boot.js')
     .replace('</head>', '<link rel="preload" href="./'+runtime+'assets/conservatory-shift.webp" as="image">\n</head>'));

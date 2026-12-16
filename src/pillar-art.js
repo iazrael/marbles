@@ -1,111 +1,108 @@
-// Flowers share the solver's bumper anchors without painting a mechanical housing.
-const TAU=2*Math.PI;
-const clamp=t=>Math.max(0,Math.min(1,t));
-function smooth(value){
-  const t=clamp(value);
-  return t*t*(3-2*t);
-}
+// The table still paints the original ball. These transparent 4×4 WebP sheets
+// live above it in the DOM, with a local cut-out for the projected silver ball.
+import { HEART, R, W } from './contract.js';
 
-function ellipse(c,x,y,rx,ry,fill,stroke,width=1){
-  c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);
-  if(fill){c.fillStyle=fill;c.fill();}
-  if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}
-}
+export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower'];
+const fallFraction=30/48; // 250 ms of the existing 400 ms rack transition.
 
-function dew(c,u){
-  // A pair of asymmetric, ballistic drops. A dark lower lip keeps them
-  // readable over both pale petals and the cool skylight reflection.
-  c.save();
-  c.globalAlpha=1-smooth((u-.52)/.48);
-  for(const sign of [-1,1]){
-    const x=sign*(26+u*(sign<0?65:49));
-    const y=-20-u*(sign<0?136:191)+u*u*175;
-    const r=sign<0?5.5:4.2;
-    ellipse(c,x,y,r,r*1.13,'#549a90','#10453c',1.6);
-    ellipse(c,x-1,y-2,r*.66,r*.54,'#f3ffef');
+export function lotusFrame(open,motion,reduced){
+  if(open===1)return ['lotus-rise',15];
+  if(open>0){
+    if(reduced||open<.18)return null; // first, just the surface disturbance
+    return ['lotus-rise',1+Math.floor(14*(open-.18)/.82)];
   }
-  c.restore();
+  if(motion&&motion.progress<fallFraction){
+    return ['lotus-fall',reduced?10:1+Math.floor(14*motion.progress/fallFraction)];
+  }
+  return null;
 }
 
-export function createGarden(c,Y,light,images){
-  let raised,opened,oldCount,oldLit;
+export function createGarden(field,Y,images){
+  const element=kind=>{
+    const el=field.ownerDocument.createElement('div');
+    el.className=kind;
+    return el;
+  };
+  const layer=element('garden');
+  layer.setAttribute('aria-hidden','true');
+  field.after(layer);
+  function part(kind){
+    const el=element(kind);
+    layer.append(el);
+    return el;
+  }
+  const water=part('pond'),lotus=part('lotus');
+  const flowers=Array.from({length:5},()=>part('flower'));
+  const husks=Array.from({length:5},()=>part('husk'));
+  const brokenAt=Array(5).fill(-100);
+  let previous=0;
   function reset(){
-    raised=Array(5).fill(-100);opened=Array(5).fill(-100);
-    oldCount=null;oldLit=0;
-  }
-  reset();
-
-  // Local units are relative to a radius-53 portrait, not CSS pixels.
-  function flower(p,f,age){
-    const k=p.r/53,lit=!!(f.lit&(1<<p.i));
-    const emerge=f.reducedMotion?1:clamp((f.time-raised[p.i])/.21);
-    const spread=f.reducedMotion?1:clamp((f.time-opened[p.i])/.16);
-    const hit=f.reducedMotion?1:clamp(age/.28);
-    // A short compression before the spring releases; no elastic wobble
-    // in its visual anchor, even when two strikes arrive on adjacent frames.
-    const bounce=-.15*Math.sin(hit*Math.PI*2.6)*(1-hit);
-    const rise=1-.28*(1-emerge)**3+.064*Math.sin(Math.PI*emerge);
-    c.save();
-    c.translate(p.x,Y(p.y));c.scale(k,k);
-    // A diffuse, slightly offset shadow seats the plant without drawing a base.
-    light('#071b14',3,17,64,47,.75);
-    c.save();
-    c.translate(0,-5+(1-rise)*41-27*bounce);
-    c.scale(rise*(1-bounce*.34),rise*(1+bounce));
-    c.rotate([-.13,.09,.17,-.055,.045][p.i]??0);
-    if(p.i%2)c.scale(-1,1);
-    if(!lit||spread<.58){
-      const fold=lit?1-.13*smooth(spread/.58):1;
-      c.drawImage(images.bud,-57*fold,-57*fold,114*fold,114*fold);
-    }
-    if(lit){
-      const radius=60*(.57+.43*smooth(spread)+.13*Math.sin(spread*Math.PI));
-      c.drawImage(images.blossom,-radius,-radius,2*radius,2*radius);
-    }
-    c.restore();
-    if(hit<1)dew(c,hit);
-    c.restore();
+    previous=0;
+    brokenAt.fill(-100);
+    layer.hidden=true;
   }
 
-  function roots(f,motion){
-    const {from,to,adding}=motion;
-    const t=f.reducedMotion?1:motion.progress;
-    if(!adding&&t<.32){
-      // Only the petals fold back into the water, no raised housings.
-      const d=smooth(t/.32);
-      for(const p of from){
-        c.save();c.globalAlpha=1-d;
-        const r=p.r*(1-.45*d);
-        c.drawImage(images.blossom,p.x-r,Y(p.y)-r+18*d,2*r,2*r*(1-.87*d));
-        c.restore();
-      }
+  function sprite(el,name,index,p,size,height,ball){
+    if(el.hidden)el.hidden=false;
+    const y=Y(p.y), single=name==='heart-bloom';
+    if(el.dataset.art!==name){
+      el.dataset.art=name;
+      el.style.backgroundImage='url("'+images[name].src+'")';
+      el.style.backgroundSize=single?'100% 100%':'400% 400%';
     }
-    const u=smooth((t-.09)/.84);
-    c.save();
-    for(let i=adding?from.length:0;i<to.length;i++){
-      const p=to[i],a=from[i]??p;
-      const x=a.x+(p.x-a.x)*u;
-      const y=Y(a.y)+(Y(p.y)-Y(a.y))*u;
-      const r=12+24*u;
-      c.globalAlpha=.38+.34*Math.sin(Math.PI*u);
-      ellipse(c,x,y,r,r*.53,null,'#9ad0be',2.2);
-      ellipse(c,x,y,r*.61,r*.32,null,'#d0e7d5',1.5);
+    if(el.dataset.frame!==String(index)){
+      el.dataset.frame=String(index);
+      el.style.backgroundPosition=(index%4*100/3)+'% '+(Math.floor(index/4)*100/3)+'%';
     }
-    c.restore();
+    el.style.left=(100*p.x/W)+'%';
+    el.style.top=(100*y/height)+'%';
+    el.style.width=(100*size/W)+'%';
+    // Only near the ball: the aperture includes the original silver bevel.
+    const dx=ball.x-p.x,dy=Y(ball.y)-y;
+    const overlap=ball.mode!=='drained'&&Math.abs(dx)<size/2+R&&Math.abs(dy)<size/2+R;
+    const radius=(R+1)*100/size+'%';
+    const center=(50+dx*100/size)+'% '+(50+dy*100/size)+'%';
+    const mask=overlap?'radial-gradient(ellipse '+radius+' '+radius+' at '+center+',transparent 98%,#000 108%)':'';
+    if(el.style.maskImage!==mask){
+      el.style.webkitMaskImage=mask;
+      el.style.maskImage=mask;
+    }
   }
 
-  function draw(f,hits){
+  function draw(f,height){
+    if(!f.pillars){layer.hidden=true;return;}
+    if(layer.hidden)layer.hidden=false;
     const {posts,motion}=f.pillars;
-    if(motion)roots(f,motion);
-    for(const p of posts){
-      // A shuffle retracts the whole rack. Additions keep the originals
-      // planted; the solver alone decides the frame a new bud may rise.
-      if(oldCount!==null&&p.i>=oldCount)raised[p.i]=f.time;
-      if((f.lit&~oldLit)&(1<<p.i))opened[p.i]=f.time;
-      flower(p,f,f.time-hits[p.i]);
+    const {heartOpen,reducedMotion,ball,lit,time}=f;
+    const wave=heartOpen>0||motion&&motion.progress<fallFraction;
+    const ripple=reducedMotion?4:Math.floor(time*16/1.1)%16;
+    sprite(water,wave?'lotus-pool-wave':'heart-bloom',wave?ripple:0,HEART,192,height,ball);
+    const target=lotusFrame(heartOpen,motion,reducedMotion);
+    if(target)sprite(lotus,...target,HEART,240,height,ball);
+    else if(!lotus.hidden)lotus.hidden=true;
+
+    // A retired rack leaves dim, flat remnants behind until petals land.
+    // No shadow or intact bud: these are no longer real, collidable posts.
+    const fade=motion&&!motion.adding?Math.max(0,(motion.progress-fallFraction)/(1-fallFraction)):1;
+    for(let i=0;i<husks.length;i++){
+      const husk=husks[i],p=motion?.from[i];
+      if(!p||fade>=1){if(!husk.hidden)husk.hidden=true;continue;}
+      const opacity=reducedMotion?.43:.58*(1-fade);
+      husk.style.opacity=String(opacity);
+      sprite(husk,'garden-flower',15,p,192*p.r/53,height,ball);
     }
-    oldCount=posts.length;
-    oldLit=f.lit;
+
+    // On additions, old slots are already live and may be struck again
+    // even while the previous lotus is dropping its petals.
+    for(let i=0;i<flowers.length;i++){
+      const p=posts[i],el=flowers[i],bit=1<<i;
+      if(!p){if(!el.hidden)el.hidden=true;continue;}
+      if(lit&~previous&bit)brokenAt[i]=time;
+      const hit=Math.min(15,1+Math.floor((time-brokenAt[i])*14/.25));
+      const index=lit&bit?(reducedMotion?15:hit):0;
+      sprite(el,'garden-flower',index,p,192*p.r/53,height,ball);
+    }
+    previous=lit;
   }
   return {draw,reset};
 }

@@ -1,5 +1,5 @@
-import { createGarden } from './pillar-art.js';
-import { iris, teaching, nightLily } from './iris.js';
+import { createGarden, gardenArt } from './pillar-art.js';
+import { iris, teaching } from './iris.js';
 import { returnRail } from './return-rail.js';
 import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
@@ -148,7 +148,7 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
 
 export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false}={}) {
   const projection=polish?heartBands:bands;
-  const required=shifting?[...layers,'conservatory-shift','bud','blossom','heart-bud','heart-bloom','water-lily','water-lily-bud','storm-vine']:layers;
+  const required=shifting?[...layers,'conservatory-shift',...gardenArt,'storm-vine']:layers;
   const images=Object.fromEntries(await Promise.all(required.map(loadAsset)));
   const c=canvas.getContext('2d',{alpha:false});
   const base=document.createElement('canvas');
@@ -170,7 +170,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const [x,y]=coilPin('crown',coilWidth,coilHeight,retract);
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
-  const garden=shifting?createGarden(c,Y,light,images):null;
+  const garden=shifting?createGarden(canvas,Y,images):null;
   const kinetics=createKinetics(c,Y,light,rampDots,terminal);
   let railExit=-100,stormBurst=-100;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
@@ -516,11 +516,9 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     if(polish){
       const riding=f.companion?.mode==='return'?{...f,ball:f.companion}:f;
       returnRail(c,Y,light,riding,f.time-railExit);
-      if(f.pillars)nightLily(c,Y,light,images,f,f.time-surge);
-      else iris(c,Y,light,f,f.time-surge);
+      if(!f.pillars)iris(c,Y,light,f,f.time-surge);
     }
-    // The water ripples belong below the raised petals, even on a dense rack.
-    if(f.pillars)garden.draw(f,hits);
+    garden?.draw(f,H+extra);
     if(polish)teaching(c,Y,light,f.hint);
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);

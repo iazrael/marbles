@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRenderer, projectY } from '../src/render.js';
 import { stormVineLayout } from '../src/storm-vine.js';
+import { gardenArt } from '../src/pillar-art.js';
 import { createPillars } from '../src/pillars.js';
 import { W,H,FLIPPERS,BUMPERS,SOCKETS,LAUNCH,R } from '../src/contract.js';
 
@@ -27,8 +28,14 @@ function metadata(uri) {
 test('Table is registered to physical coordinates; all add-on art retains an alpha channel',()=>{
   const inspect=id=>metadata(new URL('../assets/'+id+'.webp',import.meta.url));
   assert.deepEqual(inspect('conservatory'),{width:W,height:H,alpha:false});
-  for(const id of [...Object.keys(SOCKETS),'bud','blossom','heart-bud','heart-bloom','water-lily','water-lily-bud','storm-vine']){
+  for(const id of [...Object.keys(SOCKETS),...gardenArt,'storm-vine']){
     assert.equal(inspect(id).alpha,true,id);
+  }
+  for(const name of gardenArt.filter(id=>id!=='heart-bloom')){
+    const {width,height}=inspect(name);
+    assert.equal(width,height);
+    assert.equal(width%4,0);
+    assert.ok(width/4>=192);
   }
   assert.equal(inspect('chrome').width,inspect('chrome').height);
 });
@@ -77,7 +84,9 @@ function canvas(){
       if(key.endsWith('Gradient'))return {addColorStop(){}};
     };
   }});
-  return {width:0,height:0,getContext:()=>ctx,art,get depth(){return depth;}};
+  return {width:0,height:0,getContext:()=>ctx,art,get depth(){return depth;},
+    ownerDocument:globalThis.document,after(el){this.overlay=el;}
+  };
 }
 
 function mockBrowser(){
@@ -89,7 +98,11 @@ function mockBrowser(){
       this.onload();
     }
   };
-  globalThis.document={createElement:canvas};
+  globalThis.document={
+    createElement:tag=>tag==='canvas'?canvas():{
+      children:[],hidden:false,style:{},dataset:{},append(el){this.children.push(el);},setAttribute(){}
+    }
+  };
   globalThis.window={devicePixelRatio:2};
 }
 
@@ -167,15 +180,19 @@ test('living rack starts on the clean plate, responds to lit bits, and hands the
     surface.art.length=0;
     renderer.render(f,events);
     assert.equal(surface.depth,0);
-    return surface.art.map(([name])=>name);
+    const [water,lotus,...flowers]=surface.overlay.children;
+    assert.equal(surface.overlay.hidden,!f.pillars);
+    if(!f.pillars)return surface.art.map(([name])=>name);
+    assert.deepEqual(surface.art.map(([name])=>name),['conservatory-shift','chrome']);
+    return [water.dataset.art,lotus.hidden?null:lotus.dataset.art,...flowers.slice(0,5).filter(el=>!el.hidden).map(el=>el.dataset.frame)];
   };
-  assert.deepEqual(draw(),['conservatory-shift','heart-bloom','heart-bud','bud','bud','bud','chrome']);
+  assert.deepEqual(draw(),['heart-bloom',null,'0','0','0']);
   f.phase='playing';f.lit=2;
-  assert.deepEqual(draw(),['conservatory-shift','heart-bloom','heart-bud','bud','blossom','bud','chrome']);
+  assert.deepEqual(draw(),['heart-bloom',null,'0','15','0']);
   f.lit=7;f.heartOpen=.93;
-  assert.ok(draw().includes('heart-bud'),'reduced motion holds the leaf cover until the sensor opens');
+  assert.equal(draw()[1],null,'reduced motion holds back the flower until the sensor opens');
   f.heartOpen=1;
-  assert.deepEqual(draw(),['conservatory-shift','heart-bloom','blossom','blossom','blossom','chrome']);
+  assert.deepEqual(draw(),['lotus-pool-wave','lotus-rise','15','15','15']);
   f.pillars=null;f.drill={};
   assert.deepEqual(draw([{type:'reset'}]),['conservatory','chrome']);
 });
@@ -191,7 +208,7 @@ test('a blocked socket is never a raised flower; additions keep the other flower
     renderer.render(f,events);
     assert.equal(surface.depth,0);
     assert.equal(surface.art.at(-1)[0],'chrome');
-    return surface.art.map(([name])=>name).filter(name=>name==='bud'||name==='blossom');
+    return surface.overlay.children.slice(2,7).filter(el=>!el.hidden).map(el=>el.dataset.frame);
   };
   draw();
   for(const count of [3,4,4,5,5]){
@@ -200,7 +217,7 @@ test('a blocked socket is never a raised flower; additions keep the other flower
     const bloom={type:'bloom',heart:true,lampCount:count,x:520,y:680};
     rack.onEvent(bloom);
     draw([bloom]);
-    assert.ok(surface.art.some(([id])=>id==='heart-bloom'));
+    assert.equal(surface.overlay.children[1].dataset.art,'lotus-fall');
     f.time+=.5;
     rack.advance(.5,{mode:'free',...rack.state.motion.to.at(-1)});
     assert.equal(draw().length,count>old?old:0);
@@ -208,9 +225,10 @@ test('a blocked socket is never a raised flower; additions keep the other flower
     f.time+=.02;
     assert.equal(draw().length,count);
     f.time+=.3;
-    assert.deepEqual(draw(),Array(count).fill('bud'));
+    assert.deepEqual(draw(),Array(count).fill('0'));
   }
   Object.assign(f,{time:0,pillars:createPillars().state,blooms:0,lampCount:3});
-  assert.deepEqual(draw([{type:'reset'}]),['bud','bud','bud']);
-  assert.ok(surface.art.some(([id])=>id==='heart-bud'),'reset restores the cover over the permanent pool');
+  assert.deepEqual(draw([{type:'reset'}]),['0','0','0']);
+  assert.equal(surface.overlay.children[0].dataset.art,'heart-bloom');
+  assert.ok(surface.overlay.children[1].hidden,'reset removes the lotus');
 });

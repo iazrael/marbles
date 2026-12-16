@@ -27,8 +27,8 @@ let oneHand=stored('oneHand','0')==='1';
 const audio=createSound(stored('muted','0')==='1');
 
 const buildMode=$('buildMode');
-buildMode.textContent=(polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
-buildMode.title=(polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+' · 记录'+(observe?'开':'关');
+buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
+buildMode.title=(shifting?'温室白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+' · 记录'+(observe?'开':'关');
 buildMode.toggleAttribute('data-preview',aim||observe);
 
 function newPhysics(){
@@ -226,13 +226,13 @@ function pauseGame(){
   }
   const current=drill??run;
   previousPhase=current.phase; current.phase='paused'; audio.pause(true);
-  const lesson=shifting?'点亮全部花灯，再用挡板把球打进浅水池。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
+  const lesson=shifting?'击破所有花苞，等白荷盛开，再用挡板把球打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet(drill?'练习暂停':'已暂停',
     '<button id="continue" class="metal">继续'+(drill?'练习':'游戏')+'</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
     '<p id="handTip" class="tip"></p>'+
     (drill?'<button id="retryShot" class="dim">再试这球</button><button id="backToResult" class="dim">返回结算</button>':
-    '<p class="tip">'+lesson+'<br>左坡充电，下一次撞灯可多亮一盏。</p>'+
+    '<p class="tip">'+lesson+'<br>'+(shifting?'左坡充电，下次可多击破一朵。':'左坡充电，下一次撞灯可多亮一盏。')+'</p>'+
     '<button id="restart" class="dim">重新开始</button>'+
     '<small class="settingsSummary">'+buildMode.title+'</small>'),drill?'最后一拍 · 不计分':'雨后温室');
   if(!drill)addExport();
@@ -264,7 +264,8 @@ function reset(){
 }
 const coilName=shifting?'引雷藤':'引雷柱';
 function partCopy(id){
-  if(shifting&&id==='coil')return {...parts.coil,name:coilName,effect:'左坡蓄电，撞藤点齐花灯',hint:'左坡蓄电，再撞右上引雷藤'};
+  if(shifting&&id==='coil')return {...parts.coil,name:coilName,effect:'左坡蓄电，撞藤全破',hint:'左坡蓄电，再撞右上引雷藤'};
+  if(shifting&&id==='vine')return {...parts.vine,effect:'救回反击，多击破一朵'};
   if(polish&&oneHand&&id==='magnet'){
     return {...parts.magnet,effect:'提前按住，入花送左板',hint:'入花前按住任一侧，左板托球'};
   }
@@ -278,7 +279,7 @@ function offer(){
       '<span><strong>'+o.name+'<small>'+o.place+'</small></strong>'+o.effect+'</span></button>';
   }).join('');
   openSheet('种下一件机关', cards+
-    '<p class="tip">已亮的花灯保留，机关持续到本局结束。</p>',
+    '<p class="tip">'+(shifting?'保留已击破的花苞':'已亮的花灯保留')+'，机关持续到本局结束。</p>',
     '第 '+run.number+' 球结束 · 还剩 '+(3-run.number)+' 球');
   for(const button of content.querySelectorAll('.choice')){
     button.onclick=()=>{
@@ -296,12 +297,13 @@ function finish(){
 }
 function summary(){
   const available=canPractice(run);
-  const stats=run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===lampMask(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
+  const stats=shifting?(run.blooms?'命中白荷 '+run.blooms+' 次':run.lit===lampMask(run)?'白荷已开':'击破 '+run.bestLit+' / 3 朵')
+    :run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===lampMask(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
   const tip=available?'差最后一拍。练习用固定来球，不计分。':run.blooms
    ?'再种一种机关，试试不同的球路。'
-   :polish&&run.lit===lampMask(run)?(shifting?'花灯已齐。下一次，用挡板把球打进浅水池。':'三灯已齐。下一次，用挡板把球打进金色花心。')
+   :polish&&run.lit===lampMask(run)?(shifting?'白荷已开。下一次，用挡板把球打中白荷。':'三灯已齐。下一次，用挡板把球打进金色花心。')
    :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
-   :run.modules.includes('coil')?shifting?'让蓄电的球撞到引雷藤，点齐花灯。':'让蓄电的球撞到引雷柱，一次点亮三灯。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
+   :run.modules.includes('coil')?shifting?'让蓄电的球撞到引雷藤，击破所有花苞。':'让蓄电的球撞到引雷柱，一次点亮三灯。':shifting?'从左坡充电，再撞一朵花苞，可多击破一朵。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
   openSheet(run.blooms?'温室盛放':'雨歇了',
     '<div class="result"><b>'+digits(run.score)+'</b><p>'+stats+' · 最高连击 ×'+run.bestStreak+
     '</p><p>'+(isNew?'新纪录':'最佳')+' · '+digits(record)+'</p></div><p class="tip">'+tip+'</p>'+
@@ -369,13 +371,14 @@ function hud(){
   if(banked!==run.score||!run.score){banked=run.score;put('score',digits(banked));}
   const count=leafCount(lit), total=lampCount(run);
   const heart=polish&&lit===lampMask(run);
-  let goal=heart?(run.opening?'机心开启中':'')
-         :charged?(run.modules.includes('coil')?'已充电 · 撞右上'+coilName:'已充电 · 撞灯多亮一盏')
-         :run.bloomTime>0?(shifting?'温室盛放 · 花灯 '+count+' / '+total:'三灯齐亮 · 温室盛放')
+  const goal=heart?(run.opening?(shifting?'白荷初绽':'机心开启中'):'')
+         :charged?(run.modules.includes('coil')?'已充电 · 撞右上'+coilName:shifting?'已充电 · 多破一朵':'已充电 · 撞灯多亮一盏')
+         :shifting&&p.state.pillars.motion?'命中白荷'
+         :run.bloomTime>0?(shifting?'命中白荷 · 花苞 '+count+' / '+total:'三灯齐亮 · 温室盛放')
          :run.saved?'开球保护 · 原球重发'
          :phase==='ready'&&number>1&&time<goalUntil?partCopy(run.modules.at(-1)).hint
+         :shifting?'击破花苞 '+count+' / '+total
          :count?'花灯 '+count+' / '+total+' · 还差'+['','一','两','三','四'][total-count]+'盏'
-         :shifting&&blooms?'花灯 0 / '+total+' · 打开机心'
          :blooms?'盛放 '+blooms+' 次 · 再点亮三灯':polish?'点亮三灯 · 打开机心':'点亮三盏花灯';
   put('goal',goal);
   if(phase==='playing'){
@@ -384,9 +387,9 @@ function hud(){
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
     put('coach',heart||run.receiving||run.seed||p.state.magnetReady||p.state.ball.mode==='return'?''
-      :polish&&run.bloomTime?(shifting?'睡莲盛放':'金心命中 · 温室盛放')
+      :polish&&run.bloomTime?(shifting?'命中白荷':'金心命中 · 温室盛放')
       :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
-      :hint?.copy&&!protect&&!charged&&!run.bloomTime?'松板，早拍打灯，晚拍上坡'
+      :hint?.copy&&!protect&&!charged&&!run.bloomTime?(shifting?'松板，早拍打花，晚拍上坡':'松板，早拍打灯，晚拍上坡')
       :polish&&charged?'瞄准发光目标'
       :!didUseBoard||activeTime<4.5?next:charged?'瞄准发光目标':run.modules.includes('magnet')?'右下磁花可把球送上坡':'右板瞄准左坡，可充电');
   }
@@ -427,8 +430,8 @@ function step(){
       if(shifting)guide=null;
       silence();
     }
-    else if(extras.some(ev=>ev.type==='bloom')) show('盛放  +3 000',polish ? .92 : 1.35,4,'bright');
-    else if(extras.some(ev=>ev.type==='discharge'))show('连锁点灯',.92,3,'spark');
+    else if(extras.some(ev=>ev.type==='bloom')) show(shifting?'白荷  +3 000':'盛放  +3 000',polish ? .92 : 1.35,4,'bright');
+    else if(extras.some(ev=>ev.type==='discharge'))show(shifting?'连锁击破':'连锁点灯',.92,3,'spark');
     else if(e.type==='pull')show('磁花牵引 · 踏上左坡',1.1,3);
     else if(e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show('琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);

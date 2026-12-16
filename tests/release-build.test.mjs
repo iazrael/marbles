@@ -28,6 +28,8 @@ test('production ships shifting pillars by default and keeps the prior editions 
   const preview=await read('dist-split/index.html'), dual=await read('dist/double-ball/index.html');
   assert.ok(entry.includes('data-build="'+sha+'">v'+version));
   assert.match(entry,/<body data-shifting-pillars>/);
+  assert.ok(entry.includes('击破所有花苞后可击中白荷'));
+  assert.ok(!legacy.includes('白荷')&&!dual.includes('白荷'));
   assert.ok(entry.includes('./'+path+'/assets/conservatory-shift.webp'));
   assert.ok(entry.includes('src="./'+path+'/src/boot.js"'));
   assert.match(entry,/id="launchText">按住蓄力/);
@@ -44,7 +46,7 @@ test('production ships shifting pillars by default and keeps the prior editions 
   for(const url of ['style.css','prototype/boot.js','assets/conservatory.webp','assets/conservatory-shift.webp','src/boot.js']) {
     await access(join(dir,'dist',path,url));
   }
-  for(const sprite of ['bud','blossom','heart-bud','heart-bloom','water-lily','water-lily-bud','storm-vine']) await access(join(dir,'dist',path,'assets',sprite+'.webp'));
+  for(const sprite of ['garden-flower','heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','storm-vine']) await access(join(dir,'dist',path,'assets',sprite+'.webp'));
   await access(join(dir,'dist','assets','storm-vine.webp'));
   await assert.rejects(access(join(dir,'dist','three-ball','assets','storm-vine.webp')));
   for(const page of ['', 'three-ball']) for(const part of ['coil','magnet','vine']) await access(join(dir,'dist',page,'assets',part+'.webp'));

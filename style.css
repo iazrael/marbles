@@ -21,7 +21,10 @@ body[data-shifting-pillars]:not([data-classic-table]){--table-photo:url(./assets
 #surround{position:fixed;inset:-30px;background:linear-gradient(#061214ac,#020a09db),var(--table-photo,url(./assets/conservatory.webp)) center/cover;filter:blur(15px)}
 #stage{position:relative;isolation:isolate;overflow:hidden;width:min(100vw,70vh,660px);width:min(100vw,70dvh,660px);height:100vh;height:100dvh;box-shadow:0 0 60px #000c;background:#0a1d1c;--w:390px;--top:70px;--bottom:68px}
 #table{position:absolute;inset:0;overflow:hidden;touch-action:none;background:linear-gradient(#061714ad,#08101200 29%,#08211e99 77%,#04110ffc),var(--table-photo,url(./assets/conservatory.webp)) center/100% 100%}
-#field{display:block;width:100%;position:absolute;top:var(--top);height:calc(100% - var(--top) - var(--bottom));pointer-events:none}
+#field,.garden{display:block;width:100%;position:absolute;top:var(--top);height:calc(100% - var(--top) - var(--bottom));pointer-events:none}
+.garden{overflow:hidden}
+.garden>div{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);background-repeat:no-repeat}
+.garden .flower,.garden .lotus{filter:drop-shadow(1px 3px 2px #061911bb)}
 #table:after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,#02100fd4,#061110df calc(var(--top) - 10px),#06111000 calc(var(--top) + var(--w)*.082),transparent calc(100% - var(--bottom) - var(--w)*.11),#06110ff2 calc(100% - var(--bottom) + 8px),#061411c9);pointer-events:none}
 #touch{position:absolute;inset:0;display:flex;z-index:1}
 #touch button{width:50%;height:100%;touch-action:none;outline-offset:-4px}

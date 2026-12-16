@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stormVine } from '../src/storm-vine.js';
-import { nightLily } from '../src/iris.js';
-import { createGarden } from '../src/pillar-art.js';
+import { createPillars } from '../src/pillars.js';
+import { createGarden, gardenArt, lotusFrame } from '../src/pillar-art.js';
 import { HEART } from '../src/contract.js';
 
 function recorder(){
@@ -12,52 +12,84 @@ function recorder(){
   });
   return {c,ops};
 }
-const images={bud:'bud',blossom:'flower','heart-bloom':'water','heart-bud':'leaf'};
-const frame={time:3.25,phase:'playing',reducedMotion:false,heartOpen:0};
 const noLight=()=>{};
+const frame={time:3.25,phase:'playing',reducedMotion:false,heartOpen:0};
 
-test('pond bed stays fixed; cover and local ripples distinguish closed and open',()=>{
-  const draw=f=>{
-    const {c,ops}=recorder();
-    nightLily(c,y=>y,noLight,images,f,99);
-    assert.deepEqual(ops.find(x=>x[0]==='translate'),['translate',HEART.x,HEART.y]);
-    return ops;
-  };
-  const closed=draw(frame), open=draw({...frame,heartOpen:1});
-  const painted=ops=>ops.filter(x=>x[0]==='drawImage');
-  assert.deepEqual(painted(closed).map(x=>x[1]),['water','leaf']);
-  assert.deepEqual(painted(open),painted(closed).slice(0,1));
-  assert.equal(closed.filter(x=>x[0]==='arc').length,0);
-  const rings=open.filter(x=>x[0]==='arc');
-  assert.ok(rings.length>0&&rings.every(x=>x[3]<=1.06*HEART.r));
-  const still=draw({...frame,heartOpen:1,reducedMotion:true});
-  assert.ok(still.some(x=>x[0]==='arc'));
+test('only the final opening tick reveals the playable white lotus; a hit makes petals fall first',()=>{
+  const rack=createPillars(17);
+  const art=(heartOpen=0,reducedMotion=false)=>lotusFrame(heartOpen,rack.state.motion,reducedMotion);
+  assert.equal(art(),null);
+  assert.equal(art(.1),null,'first water disturbance');
+  for(const progress of [.24,.39,.64,.94,.999999]){
+    const [name,index]=art(progress);
+    assert.equal(name,'lotus-rise');
+    assert.ok(index>=1&&index<15);
+    assert.equal(art(progress,true),null);
+  }
+  assert.deepEqual(art(1),['lotus-rise',15]);
+  assert.deepEqual(art(1,true),art(1));
+  rack.onEvent({type:'bloom',heart:true,lampCount:3});
+  assert.deepEqual(art(),['lotus-fall',1]);
+  rack.advance(.15,{mode:'return'});
+  assert.deepEqual(art(),['lotus-fall',9]);
+  assert.deepEqual(art(0,true),['lotus-fall',10]);
+  rack.advance(.12,{mode:'return'});
+  assert.equal(art(),null);
+  assert.equal(rack.state.posts.length,0);
+  rack.advance(.14,{mode:'return'});
+  assert.equal(rack.state.posts.length,3);
 });
 
-test('plants use their bumper anchors and shape states rather than base rings',()=>{
-  const {c,ops}=recorder();
-  const garden=createGarden(c,y=>y+10,noLight,images);
-  const pillars={posts:[{i:0,x:122,y:270,r:53},{i:1,x:256,y:380,r:53}]};
-  garden.draw({...frame,pillars,lit:2,reducedMotion:true},[-100,-100]);
-  assert.deepEqual(ops.filter(x=>x[0]==='translate'&&x[1]>0),[
-    ['translate',122,280],['translate',256,390]
-  ]);
-  assert.deepEqual(ops.filter(x=>x[0]==='drawImage').map(x=>x[1]),['bud','flower']);
-  assert.equal(ops.filter(x=>x[0]==='ellipse').length,0);
-});
+function mockElement(){
+  return {style:{},dataset:{},children:[],append(el){this.children.push(el);},setAttribute(){}};
+}
 
-test('flower cups, spreads and fades only inside the successful capture cue',()=>{
-  const art=(age,patch={})=>{
-    const {c,ops}=recorder();
-    nightLily(c,y=>y,noLight,{...images,'water-lily':'full','water-lily-bud':'cup'},{...frame,...patch},age);
-    return ops.filter(x=>x[0]==='drawImage').map(x=>x[1]);
-  };
-  assert.deepEqual(art(-1,{heartOpen:1}),['water']);
-  assert.deepEqual(art(.09),['water','cup']);
-  assert.deepEqual(art(.2),['water','cup','full']);
-  assert.deepEqual(art(.42),['water','full']);
-  assert.deepEqual(art(.05,{reducedMotion:true}),['water','full']);
-  assert.deepEqual(art(1.1),['water','leaf']);
+test('DOM sheets follow projected positions, protect the ball and preserve progress through a quick second strike',()=>{
+  const field={after(el){this.sibling=el;},ownerDocument:{createElement:mockElement}};
+  const Y=y=>y+25;
+  const garden=createGarden(field,Y,Object.fromEntries(gardenArt.map(id=>[id,{src:id}])));
+  const [water,lotus,a,b,c,d]=field.sibling.children;
+  const husks=field.sibling.children.filter(el=>el.className==='husk');
+  const rack=createPillars(17);
+  const f={...frame,ball:{...HEART,mode:'free'},pillars:rack.state,lit:0};
+  const draw=()=>garden.draw(f,1473);
+  draw();
+  assert.equal(lotus.hidden,true);
+  assert.equal(water.dataset.art,'heart-bloom');
+  assert.ok(Number.parseFloat(water.style.width)*10.86<200);
+  assert.equal(parseFloat(water.style.top),100*(HEART.y+25)/1473);
+  assert.ok([a,b,c].every(el=>!el.hidden&&el.dataset.frame==='0'));
+  f.lit=7;f.heartOpen=1;draw();
+  assert.ok(lotus.style.maskImage.includes('50% 50%'));
+  assert.equal(lotus.dataset.frame,'15');
+  f.ball.mode='drained';f.time+=.4;draw();
+  assert.equal(lotus.style.maskImage,'');
+  assert.equal(b.dataset.frame,'15');
+  // The next rack has one more post. A ball can strike a surviving one
+  // while the previous target is still shedding petals.
+  const bloom=lampCount=>rack.onEvent({type:'bloom',heart:true,lampCount});
+  bloom(3);f.heartOpen=f.lit=0;draw();
+  assert.ok([a,b,c].every(el=>el.hidden));
+  assert.equal(husks.filter(el=>!el.hidden).length,3);
+  rack.advance(.18,f.ball);draw();
+  assert.ok(husks.slice(0,3).every(el=>el.dataset.frame==='15'&&el.style.opacity>.5));
+  rack.advance(.14,f.ball);draw();
+  assert.ok(lotus.hidden&&husks[0].style.opacity<.5);
+  rack.advance(.09,f.ball);draw();
+  assert.ok(husks.every(el=>el.hidden));
+  f.lit=7;f.time+=1;f.heartOpen=1;draw();
+  bloom(4);f.heartOpen=f.lit=0;draw();
+  assert.ok([a,b,c].every(el=>!el.hidden&&el.dataset.frame==='0'));
+  assert.ok(d.hidden);
+  rack.advance(.058,f.ball);f.time+=.058;f.lit=4;draw();
+  assert.equal(lotus.dataset.art,'lotus-fall');
+  assert.equal(c.dataset.frame,'1');
+  rack.advance(.36,f.ball);f.time+=.36;draw();
+  assert.ok(!d.hidden);
+  assert.equal(c.dataset.frame,'15');
+  assert.equal(d.dataset.frame,'0');
+  f.pillars=null;draw();
+  assert.ok(field.sibling.hidden);
 });
 
 test('vine has local arc only while discharging, static feedback in reduced motion',()=>{
