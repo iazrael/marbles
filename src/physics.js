@@ -426,5 +426,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     resetDwell();
   }
   park();
-  return { state, pillars, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
+  // Read the same lockout used for capture, including the rescue-vine extension.
+  const flowerRest=()=>Math.max(0,magnetUntil-time);
+  return { state, pillars, flowerRest, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
 }

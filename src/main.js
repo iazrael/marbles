@@ -24,7 +24,7 @@ const bestKey=polish?'best.heart':'best';
 const best=Number(stored(bestKey,0));
 let record=Number.isSafeInteger(best)&&best>=0 ? best:0;
 let oneHand=stored('oneHand','0')==='1';
-const audio=createSound(stored('muted','0')==='1');
+const audio=createSound(stored('muted','0')==='1',shifting);
 
 const buildMode=$('buildMode');
 buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
@@ -454,6 +454,7 @@ function draw(dt){
     // The physical vine stays visible while launch protection takes precedence.
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,
+    flowerRest:shifting&&!drill?p.flowerRest():0,
     magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
     polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&lit===lampMask(run)?1-run.opening/HEART.opening:0,
     lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches

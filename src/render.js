@@ -114,15 +114,15 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
   }
   if(receiving){
     // Two enamel leaves in the face, not a floating target or flight path.
-    const vine=receiving==='vine';
+    const vine=receiving==='vine',coral=receiving==='cup';
     const lacquer=stops(c.createLinearGradient(0,-16,0,14),
-      vine?['#264f28','#72a740','#144f31']:['#322353','#915db9','#352450']);
+      vine?['#264f28','#72a740','#144f31']:coral?['#913a26','#f47b53','#993326']:['#322353','#915db9','#352450']);
     for(const [from,to,bend] of [[36,112,-17],[86,188,19]]){
       c.beginPath();c.moveTo(from,1);
       c.quadraticCurveTo((from+to)/2,bend*1.55,to,-1);
       c.quadraticCurveTo((from+to)/2,-bend*.52,from,1);
       c.fillStyle=lacquer;c.fill();c.lineWidth=2;c.strokeStyle='#754920';c.stroke();
-      path(c,[[from+9,0],[(from+to)/2,bend*.3],[to-9,0]],vine?'#d9ffa0':'#ffe2fa',2.6);
+      path(c,[[from+9,0],[(from+to)/2,bend*.3],[to-9,0]],vine?'#d9ffa0':coral?'#ffedaf':'#ffe2fa',2.6);
     }
   }
   if(tapCue){
@@ -211,8 +211,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       b.drawImage(plate,0,a,W,z-a,0,top,w,end-top);
     }
     b.setTransform(scale,0,0,scale,0,0);
-    if(surface!==clean)socket(b,'coil');
-    socket(b,'magnet');
+    if(surface!==clean){socket(b,'coil');socket(b,'magnet');}
   }
   function lights(f){
     const t=f.reducedMotion?0:f.time;
@@ -317,6 +316,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const sz=1-(1-grow)**3+Math.sin(grow*Math.PI)*.05;
     if(sz<.001)return;
     const coil=key==='coil',mag=key==='magnet';
+    if(mag&&f.pillars)return;
     if(coil&&f.pillars){
       c.save();c.translate(x,y);c.scale(sz,sz);
       stormVine(c,light,images['storm-vine'],{retract,charged:f.charged,seed:f.seed==='coil',age:f.time-stormBurst,reduced:f.reducedMotion});
@@ -383,6 +383,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       if(type==='grow')grown[e.module]=t;
       if(type==='coil')coilHit=t;
       if(f.pillars&&type==='discharge'&&e.source==='coil'){stormBurst=t;continue;}
+      if(f.pillars&&(type==='magnet'||type==='pull'||type==='grow'&&e.module==='magnet'))continue;
       if(type==='magnet')magHit=t;
       if(type==='vine')vinePop=t;
       if(type==='ramp')rampGlow=t;
@@ -451,7 +452,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const charged=f.charged||b.mode==='ramp';
     const x=b.x,y=Y(b.y),speed=Math.hypot(b.vx,b.vy);
     const aura=f.seed==='coil'?color.ice:f.seed==='vine'?color.jade:
-      f.receiving==='magnet'?color.lavender:f.receiving==='vine'?color.jade:null;
+      f.receiving==='magnet'?(f.pillars?'#ff986a':color.lavender):f.receiving==='vine'?color.jade:null;
     const tint=charged?color.ice:aura||'#d5ecfd';
     c.save();
     if(haveBall&&f.dt>0&&speed>50&&!f.reducedMotion&&Math.hypot(x-previousX,y-previousY)<172){
@@ -518,13 +519,13 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       returnRail(c,Y,light,riding,f.time-railExit);
       if(!f.pillars)iris(c,Y,light,f,f.time-surge);
     }
-    garden?.draw(f,H+extra);
+    garden?.draw(f,H+extra,events);
     if(polish)teaching(c,Y,light,f.hint);
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
     for(let i=0;i<2;i++){
       const left=i===0;
-      const inlay=left?(f.magnetReady||f.receiving==='magnet'?'magnet':null):
+      const inlay=left?(f.magnetReady||f.receiving==='magnet'?(f.pillars?'cup':'magnet'):null):
         (f.receiving==='vine'?'vine':null);
       bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue,inlay);
     }

@@ -1,8 +1,9 @@
 // The table still paints the original ball. These transparent 4×4 WebP sheets
 // live above it in the DOM, with a local cut-out for the projected silver ball.
+import { createCup } from './spring-cup.js';
 import { HEART, R, W } from './contract.js';
 
-export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower'];
+export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','spring-cup-motion'];
 const fallFraction=30/48; // 250 ms of the existing 400 ms rack transition.
 
 export function lotusFrame(open,motion,reduced){
@@ -34,17 +35,19 @@ export function createGarden(field,Y,images){
   const water=part('pond'),lotus=part('lotus');
   const flowers=Array.from({length:5},()=>part('flower'));
   const husks=Array.from({length:5},()=>part('husk'));
+  const cup=createCup(part,sprite,Y);
   const brokenAt=Array(5).fill(-100);
   let previous=0;
   function reset(){
     previous=0;
+    cup.reset();
     brokenAt.fill(-100);
     layer.hidden=true;
   }
 
-  function sprite(el,name,index,p,size,height,ball){
+  function sprite(el,name,index,p,size,height,ball,offsetY=0){
     if(el.hidden)el.hidden=false;
-    const y=Y(p.y), single=name==='heart-bloom';
+    const y=Y(p.y)+offsetY, single=name==='heart-bloom';
     if(el.dataset.art!==name){
       el.dataset.art=name;
       el.style.backgroundImage='url("'+images[name].src+'")';
@@ -69,7 +72,7 @@ export function createGarden(field,Y,images){
     }
   }
 
-  function draw(f,height){
+  function draw(f,height,events=[]){
     if(!f.pillars){layer.hidden=true;return;}
     if(layer.hidden)layer.hidden=false;
     const {posts,motion}=f.pillars;
@@ -102,6 +105,7 @@ export function createGarden(field,Y,images){
       const index=lit&bit?(reducedMotion?15:hit):0;
       sprite(el,'garden-flower',index,p,192*p.r/53,height,ball);
     }
+    cup.draw(f,height,events);
     previous=lit;
   }
   return {draw,reset};

@@ -1,6 +1,6 @@
 // 雨后温室 · 物理事件驱动的声音。用户第一次按下后才创建 AudioContext。
 // 每个击打由瞬态和不同的余音构成；连续滚动用同一条滤波噪声，不按帧造节点。
-export function createSound(startMuted = false) {
+export function createSound(startMuted = false, shifting = false) {
   let ctx, master, limiter, bed, roll, lowPass, stream, noise, drag, muted = startMuted, quiet = false;
   let lastRoll = 0, busy = 0, faults = 0;
   const limits = Object.create(null);
@@ -134,6 +134,18 @@ export function createSound(startMuted = false) {
         else impulse(x,[[490,.1,.22,1750,'triangle']],[2600,.073,.14]);
         break;
       case 'magnet':
+        if(shifting){
+          // A soft thump, then either the high spring or a quiet leftward catch.
+          impulse(x,[[210,.132,.096,96]],[1240,.095,.046]);
+          if(e.cradle){
+            impulse(x,[[330,.10,.24,251]],null,.048);
+            bell(217,369.99,.078,.42,.155);
+          }else{
+            impulse(x,[[290,.136,.23,820],[582,.048,.18,1470]],null,.062);
+            bell(x,880,.061,.38,.096);
+          }
+          break;
+        }
         if(e.cradle){bell(x,554.36,.10,.45);bell(217,369.99,.09,.52,.13);break;}
         impulse(x,[[247,.108,.48,990],[332,.09,.29,498]]); break;
       case 'vine': case 'save':
