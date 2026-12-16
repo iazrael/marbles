@@ -135,97 +135,52 @@ export function teaching(c,Y,light,hint){
   c.restore();
 }
 
-// A rolling meniscus catches the same bands of window light on both sides.
-// Use a complete soft wave, not aiming marks pointing to an entry direction.
-function ripple(c,r,strength){
+// Broad highlights, broken by the millimetre-scale surface texture.
+// Rings are local to the pond and remain centred on the capture point.
+function pondRipple(c,r,strength){
   if(strength<=.001)return;
   c.save();
   c.globalAlpha=strength;
-  const crest=shades(c.createRadialGradient(0,0,r-8,0,0,r+8),
-    ['#14382d00','#17281f72','#ffda83e6','#ffdb8238','#fff0ab00']);
-  disc(c,r,null,crest,16);
-  for(const a of [-2.67,.47]){
-    c.beginPath();c.arc(0,0,r,a-.28,a+.28);
-    c.strokeStyle='#fff1c7bd';c.lineWidth=2.4;c.stroke();
+  c.scale(1,.80);
+  disc(c,r,null,'#18493d66',4.9);
+  disc(c,r-1,null,'#c0ead6b0',2.3);
+  for(const a of [-2.50,.47]){
+    c.beginPath();c.arc(0,0,r-1,a-.28,a+.28);
+    c.strokeStyle='#e3f5d8d9';c.lineWidth=2.5;c.stroke();
   }
   c.restore();
 }
 
-// A thin brass lip marks the sensor. Petal tips and the gathering wave
-// are decorative: neither changes the capture radius nor lights it early.
 export function nightLily(c,Y,light,images,f,age){
   const {x,y,r}=HEART;
   const ready=f.heartOpen===1;
-  const won=age>=0&&age<.68&&!f.heartOpen;
   const reduced=f.reducedMotion;
-  const reveal=won?clamp((.68-age)/.26):f.heartOpen;
-  const u=reduced?Number(ready||won):reveal*reveal*(3-2*reveal);
-  const flush=won?(reduced?1:Math.sin(Math.PI*age/.68)):0;
+  const won=age>=0&&age<.68&&!f.heartOpen&&!reduced;
+  const reveal=won?clamp((.68-age)/.28):f.heartOpen;
+  const u=reduced?Number(ready):reveal*reveal*(3-2*reveal);
   c.save();c.translate(x,Y(y));
-  light('#061510',3,11,132,110,.94);
-  if(ready&&f.phase==='playing'){
-    if(reduced)drawHeartCue(c,f.time,true,r+14);
-    else for(const offset of [0,.48]){
-      const t=(f.time*.77+offset)%1;
-      ripple(c,96+86*(1-t)**1.3,Math.sin(Math.PI*t));
-    }
-  }
-  if(won&&!reduced)ripple(c,94+66*(1-(1-age/.68)**2),flush*.85);
-  const rim=shades(c.createLinearGradient(-47,-56,44,62),metal);
-  disc(c,r+14,rim,'#12211a',2.5);
-  disc(c,r+10,'#102721');
-  if(u>0){
-    c.save();
-    // A second whorl only shows on a scored heart. It unfurls underneath
-    // the first, then folds away as the aperture goes dark.
-    if(flush){
-      const a=111+10*flush;
-      c.save();c.rotate(Math.PI/8);c.globalAlpha=flush;
-      c.drawImage(images['heart-bloom'],-a,-a,a*2,a*2);c.restore();
-    }
-    c.globalAlpha=clamp(u*3);
-    const size=84+26*u;
-    c.rotate((1-u)*-.41+.22*flush);
-    c.drawImage(images['heart-bloom'],-size,-size,2*size,2*size);
-    c.restore();
-    if(ready){
-      disc(c,r,null,'#653513a0',4.5);
-      disc(c,r,null,'#ffe3a2',2.5);
-      // A reflection low inside a dark well, never a floating gold ball.
-      light('#ff8d2f',0,29,36,15,reduced?.44:.42+.18*Math.sin(f.time*4));
-    }
-    if(won){
-      c.save();c.globalCompositeOperation='lighter';
-      light('#ff921f',0,0,134,122,u*.75);
-      light('#ffd366',0,0,61,61,u);
-      if(!reduced){
-        for(let i=0;i<8;i++){
-          c.rotate(TAU/8);
-          const dist=68+57*(1-(1-age/.68)**3);
-          light('#ffedb5',dist,0,14,8,flush);
-        }
-      }
-      c.restore();
-    }
-  }
+  // Always draw the same shallow-water bed. The leaf cover changes, not
+  // the position, shape, or brightness of the floor and its reflection.
+  const a=118;
+  c.drawImage(images['heart-bloom'],-a,-a,a*2,a*2);
   if(u<1){
-    c.save();
-    c.globalAlpha=1-u**3;
-    c.rotate(.67*u);
-    const a=93*(1-.60*u);
-    c.drawImage(images['heart-bud'],-a,-a,2*a,2*a);
+    c.save();c.globalAlpha=1-u;
+    c.translate(-12*u,-12*u);c.scale(1-.24*u,1-.24*u);
+    const b=111;
+    c.drawImage(images['heart-bud'],-b,-b,b*2,b*2);
     c.restore();
   }
-  // Low-profile progress lights stay outside the unopened petal tips.
-  const count=f.lampCount??3;
-  for(let i=0;i<count&&u<1;i++){
-    const a=(i-(count-1)/2)*.42-Math.PI/2;
-    c.save();c.globalAlpha=1-u;
-    c.translate(92*Math.cos(a),92*Math.sin(a));
-    const lit=f.lit&(1<<i);
-    disc(c,7,lit?'#ffe58a':'#19352f','#cc9f61',2);
-    if(lit)light('#ffa43c',0,0,25,25,.57);
-    c.restore();
+  if(ready){
+    // Reduced motion preserves the visual affordance in the rest frame.
+    if(reduced||f.phase!=='playing')pondRipple(c,r*.83,.83);
+    else for(const offset of [0,.49]){
+      const t=(f.time*.82+offset)%1;
+      pondRipple(c,r*(1.06-.73*t),.87*Math.sin(Math.PI*t));
+    }
+  }
+  if(won){
+    const t=age/.68;
+    pondRipple(c,r*(.28+1.10*(1-(1-t)**2)),.94*(1-t));
   }
   c.restore();
 }

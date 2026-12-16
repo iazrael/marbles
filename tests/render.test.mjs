@@ -164,11 +164,11 @@ test('living rack starts on the clean plate, responds to lit bits, and hands the
     assert.equal(surface.depth,0);
     return surface.art.map(([name])=>name);
   };
-  assert.deepEqual(draw(),['conservatory-shift','heart-bud','bud','bud','bud','chrome']);
+  assert.deepEqual(draw(),['conservatory-shift','heart-bloom','heart-bud','bud','bud','bud','chrome']);
   f.phase='playing';f.lit=2;
-  assert.deepEqual(draw(),['conservatory-shift','heart-bud','bud','blossom','bud','chrome']);
+  assert.deepEqual(draw(),['conservatory-shift','heart-bloom','heart-bud','bud','blossom','bud','chrome']);
   f.lit=7;f.heartOpen=.93;
-  assert.ok(!draw().includes('heart-bloom'),'reduced motion holds the closed flower until the sensor opens');
+  assert.ok(draw().includes('heart-bud'),'reduced motion holds the leaf cover until the sensor opens');
   f.heartOpen=1;
   assert.deepEqual(draw(),['conservatory-shift','heart-bloom','blossom','blossom','blossom','chrome']);
   f.pillars=null;f.drill={};
@@ -207,5 +207,5 @@ test('a blocked socket is never a raised flower; additions keep the other flower
   }
   Object.assign(f,{time:0,pillars:createPillars().state,blooms:0,lampCount:3});
   assert.deepEqual(draw([{type:'reset'}]),['bud','bud','bud']);
-  assert.ok(!surface.art.some(([id])=>id==='heart-bloom'));
+  assert.ok(surface.art.some(([id])=>id==='heart-bud'),'reset restores the cover over the permanent pool');
 });

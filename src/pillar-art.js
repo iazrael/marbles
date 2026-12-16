@@ -1,5 +1,4 @@
-// The portraits sit over real contacts. Only posts in the live rack get a
-// brass foot. Submerged roots can wait indefinitely for ball clearance.
+// Flowers share the solver's bumper anchors without painting a mechanical housing.
 const TAU=2*Math.PI;
 const clamp=t=>Math.max(0,Math.min(1,t));
 function smooth(value){
@@ -15,7 +14,7 @@ function ellipse(c,x,y,rx,ry,fill,stroke,width=1){
 
 function dew(c,u){
   // A pair of asymmetric, ballistic drops. A dark lower lip keeps them
-  // readable over both golden petals and the cool skylight reflection.
+  // readable over both pale petals and the cool skylight reflection.
   c.save();
   c.globalAlpha=1-smooth((u-.52)/.48);
   for(const sign of [-1,1]){
@@ -43,25 +42,18 @@ export function createGarden(c,Y,light,images){
     const spread=f.reducedMotion?1:clamp((f.time-opened[p.i])/.16);
     const hit=f.reducedMotion?1:clamp(age/.28);
     // A short compression before the spring releases; no elastic wobble
-    // in the metal foot, even when two strikes arrive on adjacent frames.
+    // in its visual anchor, even when two strikes arrive on adjacent frames.
     const bounce=-.15*Math.sin(hit*Math.PI*2.6)*(1-hit);
     const rise=1-.28*(1-emerge)**3+.064*Math.sin(Math.PI*emerge);
     c.save();
     c.translate(p.x,Y(p.y));c.scale(k,k);
-    light('#010e0b',5,25,89,57,.94);
-    ellipse(c,0,23,50,33,'#081b17cc');
-    const brass=c.createLinearGradient(-47,0,49,4);
-    for(const [u,col] of [[0,'#402410'],[.16,'#bd7c3d'],[.33,'#ffe3a3'],[.53,'#72431c'],[.86,'#e6b16a'],[1,'#3f2411']]){
-      brass.addColorStop(u,col);
-    }
-    ellipse(c,0,16,49,33,brass,'#342119',3);
-    ellipse(c,0,11,49,34,'#102e26',brass,3);
-    light(lit?'#ff9018':'#4ccdaf',0,36,54,31,lit?.85:.24);
-    // A damped stretch from the foot; the foot itself never leaves the sensor.
+    // A diffuse, slightly offset shadow seats the plant without drawing a base.
+    light('#071b14',3,17,64,47,.75);
     c.save();
     c.translate(0,-5+(1-rise)*41-27*bounce);
     c.scale(rise*(1-bounce*.34),rise*(1+bounce));
-    c.rotate((p.i%3-1)*.074);
+    c.rotate([-.13,.09,.17,-.055,.045][p.i]??0);
+    if(p.i%2)c.scale(-1,1);
     if(!lit||spread<.58){
       const fold=lit?1-.13*smooth(spread/.58):1;
       c.drawImage(images.bud,-57*fold,-57*fold,114*fold,114*fold);
@@ -71,16 +63,6 @@ export function createGarden(c,Y,light,images){
       c.drawImage(images.blossom,-radius,-radius,2*radius,2*radius);
     }
     c.restore();
-    c.globalCompositeOperation='lighter';
-    if(lit){
-      light('#ff9d20',0,0,88,81,.21+(1-hit)*.32);
-      light('#ffd965',0,-6,32,28,.41);
-      light('#f8a131',0,47,48,25,.49);
-    }else if(!f.reducedMotion){
-      const shine=Math.max(0,Math.cos(f.time*1.87-p.i*.94))**16;
-      light('#ddfff3',-13,-24,14,13,shine*.58);
-    }
-    c.globalCompositeOperation='source-over';
     if(hit<1)dew(c,hit);
     c.restore();
   }
@@ -99,15 +81,15 @@ export function createGarden(c,Y,light,images){
       }
     }
     const u=smooth((t-.09)/.84);
-    c.save();c.globalCompositeOperation='lighter';
+    c.save();
     for(let i=adding?from.length:0;i<to.length;i++){
       const p=to[i],a=from[i]??p;
       const x=a.x+(p.x-a.x)*u;
       const y=Y(a.y)+(Y(p.y)-Y(a.y))*u;
       const r=12+24*u;
-      light('#8ce7c3',x,y,54,37,.28+.36*Math.sin(Math.PI*u));
-      ellipse(c,x,y,r,r*.53,null,'#91eddebc',2.8);
-      ellipse(c,x,y,r*.61,r*.32,null,'#fff1bba6',2);
+      c.globalAlpha=.38+.34*Math.sin(Math.PI*u);
+      ellipse(c,x,y,r,r*.53,null,'#9ad0be',2.2);
+      ellipse(c,x,y,r*.61,r*.32,null,'#d0e7d5',1.5);
     }
     c.restore();
   }
