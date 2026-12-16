@@ -555,7 +555,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       if(!f.pillars)iris(c,Y,light,f,f.time-surge);
     }
     garden?.draw(f,H+extra,events);
-    if(polish)teaching(c,Y,light,f.hint);
+    if(polish)teaching(c,Y,light,f.hint,f.pillars?.posts);
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
     for(let i=0;i<2;i++){
@@ -565,7 +565,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue,inlay);
     }
     effects(f);
-    kinetics.draw(f.time,f.reducedMotion,shifted?f.pillars.posts:BUMPERS);
+    kinetics.draw(f.time,f.reducedMotion,f.pillars?.posts??BUMPERS);
     overlay?.inlay(c,Y,light,f);
     if(!f.drill?.result?.success)silver(f);
     overlay?.foreground(c,Y,light,f);

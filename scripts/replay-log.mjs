@@ -18,7 +18,7 @@ export function simulate(log){
   if(!practice&&(!Number.isInteger(layoutSeed)||layoutSeed<0||layoutSeed>0xffffffff))
     throw Error('Missing rack seed');
   const trace=createTrace({practice});
-  const options={polish:true,shifting:true,layoutSeed,onImpact:trace.impact};
+  const options={polish:true,shifting:true,gardenRacks:log.gardenRacks===true,layoutSeed,onImpact:trace.impact};
   const run=newRun(options), p=practice?null:createPhysics(options);
   const drill=practice?createLastShot({retry,reduced,onImpact:trace.impact}):null;
   let mask=0,power=0,next=0;

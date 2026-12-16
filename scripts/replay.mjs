@@ -13,9 +13,9 @@ function pressed(ranges,step){
 }
 
 export function replay({launches,choices=[]}, {
-  aim=false,observe=false,polish=false,shifting=false,openingFeed=false,layoutSeed,physics=createPhysics,logic=rules,onStep
+  aim=false,observe=false,polish=false,shifting=false,openingFeed=false,gardenRacks=false,layoutSeed,physics=createPhysics,logic=rules,onStep
 }={}){
-  const p=physics({observe,polish,shifting,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
+  const p=physics({observe,polish,shifting,gardenRacks,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
   let guide=aim?(polish?createTutor():createGuide()):null;
   for(const [index,shot] of launches.entries()){

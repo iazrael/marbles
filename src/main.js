@@ -54,8 +54,8 @@ function checkpoint(){
 }
 function newPhysics(){
   const layoutSeed=shifting?Math.floor(Math.random()*4294967296):undefined;
-  trace=regularTrace=newTrace({layoutSeed,practice:false,openingFeed:true});
-  return createPhysics({observe,polish,shifting,layoutSeed,onImpact:trace?.impact});
+  trace=regularTrace=newTrace({layoutSeed,practice:false,openingFeed:true,gardenRacks:true});
+  return createPhysics({observe,polish,shifting,gardenRacks:shifting,layoutSeed,onImpact:trace?.impact});
 }
 let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;

@@ -117,13 +117,13 @@ export function iris(c,Y,light,f,age){
   c.restore();
 }
 
-export function teaching(c,Y,light,hint){
+export function teaching(c,Y,light,hint,posts=BUMPERS){
   if(!hint?.polish||!hint.target)return;
   const lamp=hint.target==='lamp';
   c.save();c.globalCompositeOperation='lighter';
   // Open chevrons outside the objective; never paint the lit centres.
-  for(const p of lamp?BUMPERS:[RAMP]){
-    const y=Y(p.y)-(lamp?14:0);
+  for(const p of lamp?posts:[RAMP]){
+    const y=Y(p.y)-(lamp&&posts===BUMPERS?14:0);
     c.save();c.translate(p.x,y);c.scale(1,lamp?.83:1);
     light('#ffb64e',0,0,109,90,.19*hint.glow);
     for(const a of [0,Math.PI]){
