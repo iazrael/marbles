@@ -44,5 +44,6 @@ test('production ships shifting pillars by default and keeps the prior editions 
   for(const url of ['style.css','prototype/boot.js','assets/conservatory.webp','assets/conservatory-shift.webp','src/boot.js']) {
     await access(join(dir,'dist',path,url));
   }
+  for(const sprite of ['bud','blossom','heart-bud','heart-bloom']) await access(join(dir,'dist',path,'assets',sprite+'.webp'));
   for(const page of ['', 'three-ball']) for(const part of ['coil','magnet','vine']) await access(join(dir,'dist',page,'assets',part+'.webp'));
 });

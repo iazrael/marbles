@@ -1,10 +1,10 @@
-import { drawPillars, lampCutout } from './pillar-art.js';
-import { iris, teaching } from './iris.js';
+import { createGarden } from './pillar-art.js';
+import { iris, teaching, nightLily } from './iris.js';
 import { returnRail } from './return-rail.js';
 import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
 // and individual pieces. The original table includes three unlit cap bodies; the
-// moving edition swaps to a clean plate as soon as the first shuffle starts. The pinball is always composited last for legibility.
+// living rack uses a clean plate from frame one. The silver ball is painted last.
 import { W, H, R, BUMPERS, FLIPPERS, SOCKETS, RAMP, LAUNCH, HEART } from './contract.js';
 import { createKinetics } from './kinetics.js';
 import { coilWidth, coilPin, coilCorona, coilY, drawCoil } from './electric.js';
@@ -147,9 +147,8 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
 
 export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false}={}) {
   const projection=polish?heartBands:bands;
-  const required=shifting?[...layers,'conservatory-shift']:layers;
+  const required=shifting?[...layers,'conservatory-shift','bud','blossom','heart-bud','heart-bloom']:layers;
   const images=Object.fromEntries(await Promise.all(required.map(loadAsset)));
-  const cap=shifting?lampCutout(images.conservatory):null;
   const c=canvas.getContext('2d',{alpha:false});
   const base=document.createElement('canvas');
   const clean=shifting?document.createElement('canvas'):null;
@@ -170,12 +169,13 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const [x,y]=coilPin('crown',coilWidth,coilHeight,retract);
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
+  const garden=shifting?createGarden(c,Y,light,images):null;
   const kinetics=createKinetics(c,Y,light,rampDots,terminal);
   let railExit=-100;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
-    railExit=-100;kinetics.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
+    railExit=-100;kinetics.reset();garden?.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
   };
   // Flush, inlaid, visibly unoccupied docking points. No false raised collision.
   function socket(ctx,key){
@@ -237,15 +237,12 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     }
     const pulse=f.reducedMotion ? .5:.5+.5*Math.sin(4*t);
     light(f.charged?color.ice:color.gold,RAMP.x,Y(RAMP.y),56,42,.17+.13*pulse);
-    const shifted=f.pillars?.layout>=0;
-    const lamps=shifted?f.pillars.posts:BUMPERS;
-    for(const [n,post] of lamps.entries()){
-      const i=post.i??n;
+    if(f.pillars){c.restore();return;}
+    for(const [i,post] of BUMPERS.entries()){
       c.save();
       c.translate(post.x,Y(post.y));
-      if(shifted)c.scale(post.r/53,post.r/53);
       const x=0,y=-(i===1?14:15);
-      const hit=clamp(1-(f.time-hits[i])/.27),lit=(f.lit&(1<<i))!==0||(!shifted&&flower>.24);
+      const hit=clamp(1-(f.time-hits[i])/.27),lit=(f.lit&(1<<i))!==0||flower>.24;
       if(lit||hit>0){
         const intensity=(lit ? .31+.04*pulse:0)+hit*.38;
         light('#ff951e',x,y,104,91,intensity);
@@ -385,6 +382,9 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
         surge=t;
         if(!f.reducedMotion)for(const [px,py] of [[315,410],[740,405],[172,905],[892,905],[535,574]])burst(px,py,t+.47,'#ffe4b8',9,'petal');
       }
+      // The living rack supplies its own contact, awakening and reward cues.
+      // In particular, never light a fresh unlit bud with the old rack's bloom.
+      if(f.pillars&&(type==='bumper'||type==='open'||type==='bloom'))continue;
       if(polish && (type==='heart'||type==='open'&&f.reducedMotion))continue;
       if(signature.has(type)&&!f.reducedMotion){
         if(type!=='flipper'||(e.strength??1)>=.13)kinetics.add(e,t);
@@ -501,17 +501,19 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     // lowest cap (344 + 50) must clear the top of the copper crown.
     retract=shifted?104:0;
     if(f.pillars?.motion&&f.blooms===1&&!f.reducedMotion)retract*=f.pillars.motion.progress;
-    c.drawImage(shifted?clean:base,0,0);
+    c.drawImage(f.pillars?clean:base,0,0);
     c.setTransform(scale,0,0,scale,0,0);
     c.lineJoin='round';c.lineCap='round';
-    if(shifted)drawPillars(c,Y,light,cap,f);
     lights(f);
     if(polish){
       const riding=f.companion?.mode==='return'?{...f,ball:f.companion}:f;
       returnRail(c,Y,light,riding,f.time-railExit);
-      iris(c,Y,light,f,f.time-surge);
-      teaching(c,Y,light,f.hint);
+      if(f.pillars)nightLily(c,Y,light,images,f,f.time-surge);
+      else iris(c,Y,light,f,f.time-surge);
     }
+    // The water ripples belong below the raised petals, even on a dense rack.
+    if(f.pillars)garden.draw(f,hits);
+    if(polish)teaching(c,Y,light,f.hint);
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
     for(let i=0;i<2;i++){

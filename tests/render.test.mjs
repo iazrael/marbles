@@ -26,7 +26,9 @@ function metadata(uri) {
 test('Table is registered to physical coordinates; all add-on art retains an alpha channel',()=>{
   const inspect=id=>metadata(new URL('../assets/'+id+'.webp',import.meta.url));
   assert.deepEqual(inspect('conservatory'),{width:W,height:H,alpha:false});
-  for(const id of Object.keys(SOCKETS)) assert.equal(inspect(id).alpha,true,id);
+  for(const id of [...Object.keys(SOCKETS),'bud','blossom','heart-bud','heart-bloom']){
+    assert.equal(inspect(id).alpha,true,id);
+  }
   assert.equal(inspect('chrome').width,inspect('chrome').height);
 });
 
@@ -65,6 +67,7 @@ function canvas(){
     drawImage(image,...args){
       assert.ok(args.every(Number.isFinite));
       if(image.name)art.push([image.name,...args]);
+      if(image.art?.[0]?.[0]?.startsWith('conservatory'))art.push([image.art[0][0]]);
     }
   },{get(target,key){
     if(key in target)return target[key];
@@ -102,8 +105,8 @@ test('Renderer follows live physics: one round ball, then drain, growth and rest
     assert.equal(surface.depth,0);
     return surface.art.map(([name])=>name);
   };
-  assert.deepEqual(frame(),['chrome']);
-  const [,left,top,w,h]=surface.art[0];
+  assert.deepEqual(frame(),['conservatory','chrome']);
+  const [,left,top,w,h]=surface.art.at(-1);
   assert.equal(w,h);
   assert.equal(left+w/2,LAUNCH.x);
   assert.ok(Math.abs(top+h/2-projectY(LAUNCH.y,W,684*W/393))<1e-7);
@@ -114,12 +117,12 @@ test('Renderer follows live physics: one round ball, then drain, growth and rest
   frame({type:'grow',module:'coil',...SOCKETS.coil},{type:'bloom',...BUMPERS[0]},
     {type:'discharge',...SOCKETS.coil},{type:'bumper',i:0,...BUMPERS[0]});
   state.time=.25;
-  assert.deepEqual(frame(),['coil','magnet','vine','chrome']);
+  assert.deepEqual(frame(),['conservatory','coil','magnet','vine','chrome']);
   state.shield=false;state.reducedMotion=true;
-  assert.deepEqual(frame({type:'vine',...SOCKETS.vine}),['coil','magnet','chrome']);
-  state.ball.mode='drained';assert.deepEqual(frame(),['coil','magnet']);
+  assert.deepEqual(frame({type:'vine',...SOCKETS.vine}),['conservatory','coil','magnet','chrome']);
+  state.ball.mode='drained';assert.deepEqual(frame(),['conservatory','coil','magnet']);
   state.modules=[];state.time=0;state.lit=0;state.ball.mode='ready';
-  assert.deepEqual(frame({type:'reset'}),['chrome']);
+  assert.deepEqual(frame({type:'reset'}),['conservatory','chrome']);
 });
 
 test('short screen: the coil crown clears all five-post racks without moving its foot',async()=>{
@@ -147,4 +150,62 @@ test('short screen: the coil crown clears all five-post racks without moving its
     assert.equal(surface.depth,0);
   }
   assert.equal(seen.size,4);
+});
+
+test('living rack starts on the clean plate, responds to lit bits, and hands the old art back to the drill',async()=>{
+  mockBrowser();
+  const surface=canvas(), renderer=await createRenderer(surface,{polish:true,shifting:true});
+  const rack=createPillars(17);
+  const f={time:0,dt:1/60,phase:'ready',modules:[],lit:0,heartOpen:0,angles:FLIPPERS.map(b=>b.rest),
+    ball:{...LAUNCH,mode:'ready',vx:0,vy:0},power:0,pillars:rack.state,lampCount:3,blooms:0,reducedMotion:true};
+  const draw=(events=[])=>{
+    surface.art.length=0;
+    renderer.render(f,events);
+    assert.equal(surface.depth,0);
+    return surface.art.map(([name])=>name);
+  };
+  assert.deepEqual(draw(),['conservatory-shift','heart-bud','bud','bud','bud','chrome']);
+  f.phase='playing';f.lit=2;
+  assert.deepEqual(draw(),['conservatory-shift','heart-bud','bud','blossom','bud','chrome']);
+  f.lit=7;f.heartOpen=.93;
+  assert.ok(!draw().includes('heart-bloom'),'reduced motion holds the closed flower until the sensor opens');
+  f.heartOpen=1;
+  assert.deepEqual(draw(),['conservatory-shift','heart-bloom','blossom','blossom','blossom','chrome']);
+  f.pillars=null;f.drill={};
+  assert.deepEqual(draw([{type:'reset'}]),['conservatory','chrome']);
+});
+
+test('a blocked socket is never a raised flower; additions keep the other flowers, and reset clears the reward',async()=>{
+  mockBrowser();
+  const surface=canvas(), renderer=await createRenderer(surface,{polish:true,shifting:true});
+  const rack=createPillars(17);
+  const f={time:1,dt:1/60,phase:'playing',modules:[],lit:0,heartOpen:0,angles:FLIPPERS.map(b=>b.rest),
+    ball:{...LAUNCH,mode:'free',vx:1,vy:0},power:0,pillars:rack.state,lampCount:3,blooms:0,reducedMotion:false};
+  const draw=(events=[])=>{
+    surface.art.length=0;
+    renderer.render(f,events);
+    assert.equal(surface.depth,0);
+    assert.equal(surface.art.at(-1)[0],'chrome');
+    return surface.art.map(([name])=>name).filter(name=>name==='bud'||name==='blossom');
+  };
+  draw();
+  for(const count of [3,4,4,5,5]){
+    const old=rack.state.posts.length;
+    f.blooms++;f.lampCount=count;
+    const bloom={type:'bloom',heart:true,lampCount:count,x:520,y:680};
+    rack.onEvent(bloom);
+    draw([bloom]);
+    assert.ok(surface.art.some(([id])=>id==='heart-bloom'));
+    f.time+=.5;
+    rack.advance(.5,{mode:'free',...rack.state.motion.to.at(-1)});
+    assert.equal(draw().length,count>old?old:0);
+    rack.advance(.02,f.ball);
+    f.time+=.02;
+    assert.equal(draw().length,count);
+    f.time+=.3;
+    assert.deepEqual(draw(),Array(count).fill('bud'));
+  }
+  Object.assign(f,{time:0,pillars:createPillars().state,blooms:0,lampCount:3});
+  assert.deepEqual(draw([{type:'reset'}]),['bud','bud','bud']);
+  assert.ok(!surface.art.some(([id])=>id==='heart-bloom'));
 });

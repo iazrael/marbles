@@ -17,9 +17,10 @@ button{display:block;cursor:pointer;appearance:none;-webkit-appearance:none;font
 button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 button:active{filter:brightness(1.18)}
 [hidden]{display:none!important}
-#surround{position:fixed;inset:-30px;background:linear-gradient(#061214ac,#020a09db),url(./assets/conservatory.webp) center/cover;filter:blur(15px)}
+body[data-shifting-pillars]:not([data-classic-table]){--table-photo:url(./assets/conservatory-shift.webp)}
+#surround{position:fixed;inset:-30px;background:linear-gradient(#061214ac,#020a09db),var(--table-photo,url(./assets/conservatory.webp)) center/cover;filter:blur(15px)}
 #stage{position:relative;isolation:isolate;overflow:hidden;width:min(100vw,70vh,660px);width:min(100vw,70dvh,660px);height:100vh;height:100dvh;box-shadow:0 0 60px #000c;background:#0a1d1c;--w:390px;--top:70px;--bottom:68px}
-#table{position:absolute;inset:0;overflow:hidden;touch-action:none;background:linear-gradient(#061714ad,#08101200 29%,#08211e99 77%,#04110ffc),url(./assets/conservatory.webp) center/100% 100%}
+#table{position:absolute;inset:0;overflow:hidden;touch-action:none;background:linear-gradient(#061714ad,#08101200 29%,#08211e99 77%,#04110ffc),var(--table-photo,url(./assets/conservatory.webp)) center/100% 100%}
 #field{display:block;width:100%;position:absolute;top:var(--top);height:calc(100% - var(--top) - var(--bottom));pointer-events:none}
 #table:after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,#02100fd4,#061110df calc(var(--top) - 10px),#06111000 calc(var(--top) + var(--w)*.082),transparent calc(100% - var(--bottom) - var(--w)*.11),#06110ff2 calc(100% - var(--bottom) + 8px),#061411c9);pointer-events:none}
 #touch{position:absolute;inset:0;display:flex;z-index:1}
@@ -104,7 +105,7 @@ header{position:absolute;inset:0 0 auto;z-index:2;padding:calc(var(--safeTop) + 
 .result{border-block:1px solid #b7935a66;padding:9px 0 12px}
 .result b{font:500 34px/1.3 var(--digits);letter-spacing:.055em;color:#ffe1ad}
 .result p{color:#e4cca4;margin-top:4px;font-size:14px}
-#boot{color:#fff0d0;background:radial-gradient(ellipse at 50% 45%,#133429d9,#061511f7),url(./assets/conservatory.webp) top/cover}
+#boot{color:#fff0d0;background:radial-gradient(ellipse at 50% 45%,#133429d9,#061511f7),var(--table-photo,url(./assets/conservatory.webp)) top/cover}
 #boot .intro{text-align:center}
 .intro i{display:block;width:22px;height:22px;margin:0 auto 20px;border:1px solid #dcba7d;border-radius:90% 0 90% 0;transform:rotate(-26deg);box-shadow:0 0 18px #efac4344;animation:pulse 1s alternate ease-in-out infinite}
 @keyframes pulse{from{opacity:.52}to{opacity:1;transform:rotate(-13deg) scale(1.07)}}
