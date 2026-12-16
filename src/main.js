@@ -6,6 +6,7 @@ import { createGuide, createTutor } from './aim.js';
 import { createObserver } from './observe.js';
 import { addLogExport, createJournal, createTrace } from './game-log.js';
 import { createSound } from './audio.js';
+import { createBallPresentation } from './presentation.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), table=$('table'), canvas=$('field'), sheet=$('sheet'), veil=$('veil'), content=$('content');
@@ -34,6 +35,7 @@ buildMode.title=(shifting?'温室白荷':polish?'温室机心':'经典')+' · �
 buildMode.toggleAttribute('data-preview',aim||observe);
 
 const journal=shifting?createJournal():null;
+const presentation=shifting?createBallPresentation():null;
 let trace,regularTrace;
 function newTrace(options){
   const version=$('buildVersion');
@@ -225,6 +227,7 @@ function openSheet(title,body,seal='雨后温室'){
 }
 function closeSheet(){
   veil.hidden=true;table.inert=false;content.replaceChildren();
+  presentation?.reset();
   clearInput();prev=0;residual=0;hud();
 }
 function addExport(){
@@ -520,9 +523,10 @@ function step(){
 }
 function draw(dt){
   const {ball,angles}=drill?.state??p.state;
+  const shown=dt>0?presentation?.sample(ball,residual)??ball:ball;
   const lit=drill?(drill.result?.success?0:7):run.lit;
   renderer.render({
-    time,dt,hint:drill?null:hint,phase:phase(),ball,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
+    time,dt,hint:drill?null:hint,phase:phase(),ball:shown,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
     // The physical vine stays visible while launch protection takes precedence.
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,
@@ -536,9 +540,13 @@ function draw(dt){
 }
 function loop(stamp){
   try {
-    const dt=prev?Math.min(.065,Math.max(0,(stamp-prev)/1000)):0;
+    const gap=prev?Math.max(0,stamp-prev):0;
+    const dt=Math.min(.065,gap/1000);
     prev=stamp;
     if(phase()!=='paused' && !document.hidden){
+      const measure=!!trace&&(phase()==='playing'||charge!==null);
+      const start=measure?performance.now():0;
+      let steps=0;
       time+=dt;
       if(charge!==null){
         power=getPower();
@@ -548,10 +556,13 @@ function loop(stamp){
       if(gameOn()){
         residual+=dt;
         for(let i=0;i<8&&residual>=STEP&&gameOn();i++){
-          residual-=STEP;step();
+          presentation?.capture(drill?.state.ball??p.state.ball);
+          residual-=STEP;steps++;step();
         }
       }else residual=0;
+      const afterStep=measure?performance.now():0;
       hud();audio.update(drill?.state.ball??p.state.ball,power,drill?.preview||drill?.result?'over':phase());draw(dt);
+      if(measure)trace?.frame(gap,afterStep-start,performance.now()-afterStep,steps,phase());
     }
     requestAnimationFrame(loop);
   } catch(error) { fail(error); }

@@ -49,6 +49,7 @@ export function createGarden(field,Y,images){
     layer.hidden=true;
   }
 
+  const layoutCache=new WeakMap();
   function sprite(el,name,index,p,size,height,ball,offsetY=0){
     // The compact 2×2 launch sheet contains the resting states from the
     // larger atlases. A slow or failed animation must never hide a target.
@@ -75,9 +76,11 @@ export function createGarden(field,Y,images){
       const step=n===1?0:100/(n-1);
       el.style.backgroundPosition=(cell%n*step)+'% '+(Math.floor(cell/n)*step)+'%';
     }
-    el.style.left=(100*p.x/W)+'%';
-    el.style.top=(100*y/height)+'%';
-    el.style.width=(100*size/W)+'%';
+    let layout=layoutCache.get(el);
+    if(!layout){layout={};layoutCache.set(el,layout);}
+    if(layout.x!==p.x){layout.x=p.x;el.style.left=(100*p.x/W)+'%';}
+    if(layout.y!==y||layout.height!==height){layout.y=y;layout.height=height;el.style.top=(100*y/height)+'%';}
+    if(layout.size!==size){layout.size=size;el.style.width=(100*size/W)+'%';}
     // Only near the ball: the aperture includes the original silver bevel.
     if(!ball)return; // A pre-cut overlay attached to the silver ball itself.
     const dx=ball.x-p.x,dy=Y(ball.y)-y;
@@ -85,7 +88,8 @@ export function createGarden(field,Y,images){
     const radius=(R+1)*100/size+'%';
     const center=(50+dx*100/size)+'% '+(50+dy*100/size)+'%';
     const mask=overlap?'radial-gradient(ellipse '+radius+' '+radius+' at '+center+',transparent 98%,#000 108%)':'';
-    if(el.style.maskImage!==mask){
+    if(layout.mask!==mask){
+      layout.mask=mask;
       el.style.webkitMaskImage=mask;
       el.style.maskImage=mask;
     }

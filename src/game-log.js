@@ -28,6 +28,8 @@ export function createTrace(meta){
   // Even when a hit ring wraps, the entire run can still be simulated.
   const commands=ring(4096), hits=ring(1024), events=ring(512);
   let t=-1,mask=0,power=0,launch=meta.practice?1:0,ball=1,score=0;
+  const slowFrames=ring(80);
+  let frameCount=0,over25=0,over50=0,maxGap=0,maxWork=0;
   let lastPosts=null,layout=-1,state;
   const touching=new Map();
   function action(op,...args){
@@ -70,15 +72,26 @@ export function createTrace(meta){
       cradle:e.cradle,spent:e.spent,position:e.position,layout,score,
       lit:run?.lit,blooms:run?.blooms,charged:run?.charged,seed:run?.seed,extras});
   }
+  function frame(gap,solver,draw,steps,phase){
+    if(!(gap>0))return;
+    const work=solver+draw;
+    frameCount++;
+    if(gap>=25)over25++;
+    if(gap>=50)over50++;
+    maxGap=Math.max(maxGap,gap);maxWork=Math.max(maxWork,work);
+    if(gap>=28||work>=12)slowFrames.push([t,round(gap),round(solver),round(draw),steps,phase]);
+  }
   function snapshot(status){
     if(!launch)return null;
     const b=state?.ball;
     const end=b?{mode:b.mode,x:round(b.x),y:round(b.y),v:vector(b.vx,b.vy),angles:state.angles.map(round)}:null;
     return {...meta,status,end,ticks:t+1,ball,launch,score,
       dropped:{commands:commands.dropped,hits:hits.dropped,events:events.dropped},
-      commands:commands.read(),hits:hits.read(),events:events.read()};
+      commands:commands.read(),hits:hits.read(),events:events.read(),
+      ...(frameCount?{display:{frames:frameCount,over25,over50,maxGapMs:round(maxGap),maxWorkMs:round(maxWork),
+        dropped:slowFrames.dropped,slow:slowFrames.read()}}:{})};
   }
-  return {action,begin,impact,rack,event,snapshot,get ticks(){return t+1;}};
+  return {action,begin,impact,rack,event,frame,snapshot,get ticks(){return t+1;}};
 }
 
 const prefix='wild.pinball.log.v1.';

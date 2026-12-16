@@ -1,3 +1,4 @@
+import { renderDensity } from './presentation.js';
 import { createGarden, gardenArt } from './pillar-art.js';
 import { iris, teaching } from './iris.js';
 import { returnRail } from './return-rail.js';
@@ -233,7 +234,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
   }
   function resize(width,height,dpr=1){
     if(!width||!height)return;
-    const density=Math.min(Math.max(dpr,1),3,1320/width);
+    const density=renderDensity(width,dpr,shifting);
     const w=Math.round(width*density),h=Math.round(height*density);
     if(w===canvas.width&&h===canvas.height&&w===base.width&&h===base.height)return;
     canvas.width=base.width=w;canvas.height=base.height=h;scale=w/W;extra=h/scale-H;
