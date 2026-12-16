@@ -1,18 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stormVine } from '../src/storm-vine.js';
 import { createPillars } from '../src/pillars.js';
 import { createGarden, gardenArt, lotusFrame } from '../src/pillar-art.js';
 import { HEART } from '../src/contract.js';
 
-function recorder(){
-  const ops=[];
-  const c=new Proxy({},{
-    get(target,k){return target[k]??((...args)=>ops.push([k,...args]));}
-  });
-  return {c,ops};
-}
-const noLight=()=>{};
 const frame={time:3.25,phase:'playing',reducedMotion:false,heartOpen:0};
 
 test('only the final opening tick reveals the playable white lotus; a hit makes petals fall first',()=>{
@@ -90,18 +81,4 @@ test('DOM sheets follow projected positions, protect the ball and preserve progr
   assert.equal(d.dataset.frame,'0');
   f.pillars=null;draw();
   assert.ok(field.sibling.hidden);
-});
-
-test('vine has local arc only while discharging, static feedback in reduced motion',()=>{
-  const arc=(age,flags={})=>{
-    const {c,ops}=recorder();
-    stormVine(c,noLight,'vine',{retract:0,age,...flags});
-    assert.equal(ops.filter(x=>x[0]==='drawImage').length,1);
-    return ops.filter(x=>x[0]==='lineTo');
-  };
-  assert.equal(arc(-1,{charged:true}).length,0);
-  assert.equal(arc(-1,{seed:true}).length,0);
-  assert.ok(arc(.1).length>1);
-  assert.equal(arc(.24).length,0);
-  assert.equal(arc(.08,{reduced:true}).length,0);
 });

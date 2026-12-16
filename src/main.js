@@ -17,6 +17,7 @@ const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=
 const params=new URLSearchParams(location.search);
 const polish=params.get('classic')!=='1';
 const shifting=polish&&document.body.hasAttribute('data-shifting-pillars');
+stage.toggleAttribute('data-botanical-props',shifting);
 const aim=polish?params.get('aim')!=='0':params.get('aim')==='1';
 const observe=params.get('observe')==='1';
 const parts=polish?POLISHED_PARTS:PARTS;
@@ -232,7 +233,7 @@ function pauseGame(){
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
     '<p id="handTip" class="tip"></p>'+
     (drill?'<button id="retryShot" class="dim">再试这球</button><button id="backToResult" class="dim">返回结算</button>':
-    '<p class="tip">'+lesson+'<br>'+(shifting?'左坡充电，下次可多击破一朵。':'左坡充电，下一次撞灯可多亮一盏。')+'</p>'+
+    '<p class="tip">'+lesson+'<br>'+(shifting?'走左坡沾满花粉，下次撞花苞可多破一朵。':'左坡充电，下一次撞灯可多亮一盏。')+'</p>'+
     '<button id="restart" class="dim">重新开始</button>'+
     '<small class="settingsSummary">'+buildMode.title+'</small>'),drill?'最后一拍 · 不计分':'雨后温室');
   if(!drill)addExport();
@@ -262,9 +263,15 @@ function reset(){
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
-const coilName=shifting?'引雷藤':'引雷柱';
+const botanicalCards={
+  coil:new URL('../assets/pollen-pod.webp',import.meta.url).href,
+  magnet:new URL('../assets/spring-cup.webp',import.meta.url).href,
+};
 function partCopy(id){
-  if(shifting&&id==='coil')return {...parts.coil,name:coilName,effect:'左坡蓄电，撞藤全破',hint:'左坡蓄电，再撞右上引雷藤'};
+  if(shifting&&id==='coil')return {...parts.coil,name:'花粉荚',effect:'挥拍撞荚，下次多破一朵；满粉撞荚全破',hint:'先走左坡，再撞右上花粉荚'};
+  if(shifting&&id==='magnet')return {...parts.magnet,name:'弹弹花',
+    effect:oneHand?'松手高弹，提前按住任一侧送回左挡板':'松手高弹，提前按住左侧送回左挡板',
+    hint:oneHand?'入花前按住任一侧，左挡板接球':'入花前按住左侧，左挡板接球'};
   if(shifting&&id==='vine')return {...parts.vine,effect:'救回反击，多击破一朵'};
   if(polish&&oneHand&&id==='magnet'){
     return {...parts.magnet,effect:'提前按住，入花送左板',hint:'入花前按住任一侧，左板托球'};
@@ -275,7 +282,8 @@ function offer(){
   const ids=options(run);
   const cards=ids.map(id=>{
     const o=partCopy(id);
-    return '<button class="choice" data-part="'+id+'"><img alt="" src="./assets/'+(shifting&&id==='coil'?'storm-vine':id)+'.webp">'+
+    const image=(shifting&&botanicalCards[id])||'./assets/'+id+'.webp';
+    return '<button class="choice" data-part="'+id+'"><img alt="" src="'+image+'">'+
       '<span><strong>'+o.name+'<small>'+o.place+'</small></strong>'+o.effect+'</span></button>';
   }).join('');
   openSheet('种下一件机关', cards+
@@ -303,7 +311,7 @@ function summary(){
    ?'再种一种机关，试试不同的球路。'
    :polish&&run.lit===lampMask(run)?(shifting?'白荷已开。下一次，用挡板把球打中白荷。':'三灯已齐。下一次，用挡板把球打进金色花心。')
    :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
-   :run.modules.includes('coil')?shifting?'让蓄电的球撞到引雷藤，击破所有花苞。':'让蓄电的球撞到引雷柱，一次点亮三灯。':shifting?'从左坡充电，再撞一朵花苞，可多击破一朵。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
+   :run.modules.includes('coil')?shifting?'先走左坡沾满花粉，再撞花粉荚，击破剩下的花苞。':'让蓄电的球撞到引雷柱，一次点亮三灯。':shifting?'从左坡沾满花粉，再撞花苞可多击破一朵。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
   openSheet(run.blooms?'温室盛放':'雨歇了',
     '<div class="result"><b>'+digits(run.score)+'</b><p>'+stats+' · 最高连击 ×'+run.bestStreak+
     '</p><p>'+(isNew?'新纪录':'最佳')+' · '+digits(record)+'</p></div><p class="tip">'+tip+'</p>'+
@@ -372,7 +380,7 @@ function hud(){
   const count=leafCount(lit), total=lampCount(run);
   const heart=polish&&lit===lampMask(run);
   const goal=heart?(run.opening?(shifting?'白荷初绽':'机心开启中'):'')
-         :charged?(run.modules.includes('coil')?'已充电 · 撞右上'+coilName:shifting?'已充电 · 多破一朵':'已充电 · 撞灯多亮一盏')
+         :charged?(shifting?'花粉已满':run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
          :shifting&&p.state.pillars.motion?'命中白荷'
          :run.bloomTime>0?(shifting?'命中白荷 · 花苞 '+count+' / '+total:'三灯齐亮 · 温室盛放')
          :run.saved?'开球保护 · 原球重发'
@@ -391,7 +399,9 @@ function hud(){
       :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
       :hint?.copy&&!protect&&!charged&&!run.bloomTime?(shifting?'松板，早拍打花，晚拍上坡':'松板，早拍打灯，晚拍上坡')
       :polish&&charged?'瞄准发光目标'
-      :!didUseBoard||activeTime<4.5?next:charged?'瞄准发光目标':run.modules.includes('magnet')?'右下磁花可把球送上坡':'右板瞄准左坡，可充电');
+      :!didUseBoard||activeTime<4.5?next:charged?'瞄准发光目标'
+      :shifting?(run.modules.includes('magnet')?'':'右板可以打进左坡')
+      :run.modules.includes('magnet')?'右下磁花可把球送上坡':'右板瞄准左坡，可充电');
   }
   if(feedbackUntil&&time>feedbackUntil)silence();
 }
@@ -432,10 +442,10 @@ function step(){
     }
     else if(extras.some(ev=>ev.type==='bloom')) show(shifting?'白荷  +3 000':'盛放  +3 000',polish ? .92 : 1.35,4,'bright');
     else if(extras.some(ev=>ev.type==='discharge'))show(shifting?'连锁击破':'连锁点灯',.92,3,'spark');
-    else if(e.type==='pull')show('磁花牵引 · 踏上左坡',1.1,3);
-    else if(e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show('琥珀坡道 · 充电',1.08,2,'spark');
+    else if(e.type==='pull'&&!shifting)show('磁花牵引 · 踏上左坡',1.1,3);
+    else if(e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show(shifting?'琥珀坡道 · 花粉已满':'琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);
-    else if(e.type==='magnet'&&!e.cradle)show('磁花回弹',.72,1);
+    else if(e.type==='magnet'&&!e.cradle&&!shifting)show('磁花回弹',.72,1);
     if(e.type==='drain'){
       if(guide)hint=guide.clear();
       if(run.phase==='ready'){

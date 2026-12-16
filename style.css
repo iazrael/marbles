@@ -127,3 +127,7 @@ header{position:absolute;inset:0 0 auto;z-index:2;padding:calc(var(--safeTop) + 
  #content .tip,.dim{font-size:12px}#content button{min-height:40px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+/* Warm pollen feedback is limited to the current botanical table. */
+#stage[data-botanical-props].charged #goal{color:#ffe0a1;text-shadow:0 0 9px #eaa74c80,0 2px 2px #000}
+#stage[data-botanical-props] #feedback.spark{color:#ffe0a1}
