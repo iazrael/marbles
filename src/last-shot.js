@@ -1,10 +1,21 @@
 // A separate, non-scoring attempt. Never pass a match, its observer or its
 // physics instance here: the result screen remains an immutable point of return.
-import { HEART, STEP } from './contract.js';
+import { BUMPERS, HEART, STEP } from './contract.js';
 import { createPhysics } from './physics.js';
 
 export function canPractice(s){
   return s.polish===true && s.phase==='over' && s.lit===7 && s.opening===0 && s.blooms===0;
+}
+
+const practicePosts=BUMPERS.map((post,i)=>({...post,i}));
+export function practiceGardenFrame(shot){
+  const bloomAge=shot.bloomAge;
+  return {
+    // The practice still uses the fixed solver. This rack describes its art,
+    // not a new layout or a planted set of colliders.
+    pillars:{layout:-1,posts:practicePosts,motion:bloomAge===null?null:{adding:true,from:practicePosts,progress:bloomAge/(48*STEP)}},
+    lit:7,heartOpen:bloomAge===null?1:0,softCalyx:true,
+  };
 }
 
 const noInput={heart:true,left:false,right:false};
@@ -29,8 +40,10 @@ export function createLastShot({retry=false,reduced=false}={}){
   // state (including cooldowns) rather than copying a visible position.
   for(let i=0;i<184;i++)p.step(STEP,noInput);
   const {ball}=p.state;
+  const successSettle=reduced?90:210;
   const shot={
     phase:'playing',state:p.state,preview:retry?48:84,step,result:null,
+    get bloomAge(){return this.result?.success?(successSettle-settle)*STEP:null;},
     get acceptsPad(){return this.phase==='playing'&&!this.preview&&!this.result&&!strike;},
     get tapCue(){return this.acceptsPad&&!tapped&&elapsed>=cueStart&&elapsed<=cueEnd;}
   };
@@ -44,7 +57,7 @@ export function createLastShot({retry=false,reduced=false}={}){
       contacts.push({type:'bloom',x:HEART.x,y:HEART.y,heart:true});
     }
     shot.result={reason,success,message};
-    settle=success?(reduced?90:210):54;
+    settle=success?successSettle:54;
     return contacts;
   }
   function step({left=false,right=false}={}){

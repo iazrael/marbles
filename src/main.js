@@ -1,7 +1,7 @@
 import { HEART, STEP } from './contract.js';
 import { PARTS, POLISHED_PARTS, canHitHeart, lampCount, lampMask, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
-import { canPractice, createLastShot } from './last-shot.js';
+import { canPractice, createLastShot, practiceGardenFrame } from './last-shot.js';
 import { createGuide, createTutor } from './aim.js';
 import { createObserver } from './observe.js';
 import { createSound } from './audio.js';
@@ -337,7 +337,7 @@ function bindPracticeButtons(){
 function practiceResult(){
   const {success,message}=drill.result;
   openSheet(success?'温室盛放':'这一拍未中',
-    '<p class="tip">'+message+'</p>'+
+    '<p class="tip">'+(shifting?message.replaceAll('金心','白荷'):message)+'</p>'+
     '<button class="metal" id="retryShot">'+(success?'再练一球':'再试这球')+'</button>'+
     '<div class="toggleLine"><button class="dim" id="backToResult">返回结算</button>'+
     '<button class="dim" id="again">再来一局</button></div>',
@@ -467,7 +467,8 @@ function draw(dt){
     flowerRest:shifting&&!drill?p.flowerRest():0,
     magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
     polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&lit===lampMask(run)?1-run.opening/HEART.opening:0,
-    lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches
+    lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches,
+    ...(shifting&&drill?practiceGardenFrame(drill):{}),
   },events);
   events=[];
 }

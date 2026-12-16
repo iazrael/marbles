@@ -81,7 +81,8 @@ export function createGarden(field,Y,images){
     if(!f.pillars){layer.hidden=true;return;}
     if(layer.hidden)layer.hidden=false;
     const {posts,motion}=f.pillars;
-    const {heartOpen,reducedMotion,ball,lit,time,softCalyx}=f;
+    const {heartOpen,reducedMotion,lit,time,softCalyx}=f;
+    const ball=f.drill?.result?.success?{...f.ball,mode:'drained'}:f.ball;
     for(const e of events)if(e.type==='bumper'&&e.spent)tappedAt[e.i]=time;
     const wave=heartOpen>0||motion&&motion.progress<fallFraction;
     const ripple=reducedMotion?4:Math.floor(time*16/1.1)%16;
@@ -106,7 +107,7 @@ export function createGarden(field,Y,images){
     for(let i=0;i<flowers.length;i++){
       const p=posts[i],el=flowers[i],bit=1<<i;
       if(!p){if(!el.hidden)el.hidden=true;continue;}
-      if(lit&~previous&bit){brokenAt[i]=time;tappedAt[i]=-100;}
+      if(!f.drill&&(lit&~previous&bit)){brokenAt[i]=time;tappedAt[i]=-100;}
       const hit=Math.min(15,1+Math.floor((time-brokenAt[i])*14/.25));
       const index=lit&bit?(reducedMotion?15:hit):0;
       const resting=softCalyx&&index===15;

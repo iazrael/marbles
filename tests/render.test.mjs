@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRenderer, projectY } from '../src/render.js';
 import { pollenArt } from '../src/pollen.js';
 import { gardenArt } from '../src/pillar-art.js';
+import { createLastShot, practiceGardenFrame } from '../src/last-shot.js';
 import { createPillars } from '../src/pillars.js';
 import { W,H,FLIPPERS,BUMPERS,SOCKETS,LAUNCH,R } from '../src/contract.js';
 
@@ -169,7 +170,7 @@ test('short screen: the pollen pod clears all five-post racks without moving its
   assert.equal(seen.size,4);
 });
 
-test('living rack starts on the clean plate, responds to lit bits, and hands the old art back to the drill',async()=>{
+test('living rack and last-shot practice share the botanical art on the default table',async()=>{
   mockBrowser();
   const surface=canvas(), renderer=await createRenderer(surface,{polish:true,shifting:true});
   const rack=createPillars(17);
@@ -192,7 +193,34 @@ test('living rack starts on the clean plate, responds to lit bits, and hands the
   assert.equal(draw()[1],null,'reduced motion holds back the flower until the sensor opens');
   f.heartOpen=1;
   assert.deepEqual(draw(),['lotus-pool-wave','lotus-rise','15','15','15']);
-  f.pillars=null;f.drill={};
+  const drill=createLastShot();
+  f.drill=drill;
+  f.reducedMotion=false;
+  Object.assign(f,practiceGardenFrame(drill));
+  assert.deepEqual(draw([{type:'reset'}]),['lotus-pool-wave','lotus-rise','15','15','15']);
+  assert.deepEqual(f.pillars.posts.map(({i,...post})=>post),BUMPERS);
+  assert.equal(drill.state.pillars,undefined,'art does not create a new solver layout');
+  while(drill.preview)drill.step();
+  for(let i=0;i<90&&!drill.result;i++)drill.step({left:i>=53&&i<57});
+  assert.ok(drill.result.success);
+  const [water,lotus]=surface.overlay.children;
+  function showPractice(){
+    Object.assign(f,practiceGardenFrame(drill));
+    surface.art.length=0;
+    renderer.render(f);
+    assert.deepEqual(surface.art.map(([name])=>name),['conservatory-shift']);
+    assert.equal(water.dataset.art,lotus.hidden?'heart-bloom':'lotus-pool-wave');
+    assert.equal(lotus.style.maskImage,'','no hole for the hidden silver ball');
+    assert.ok(surface.overlay.children.slice(2,5).every(el=>el.dataset.frame==='15'));
+  }
+  showPractice();
+  assert.equal(lotus.dataset.art,'lotus-fall');
+  assert.equal(lotus.dataset.frame,'1');
+  for(let i=0;i<32;i++)drill.step();
+  showPractice();
+  assert.equal(lotus.hidden,true);
+  // Archive frames do not carry the botanical practice view.
+  f.pillars=null;f.drill={};f.ball.mode='ready';
   assert.deepEqual(draw([{type:'reset'}]),['conservatory','chrome']);
 });
 
