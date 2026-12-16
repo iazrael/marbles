@@ -85,7 +85,7 @@ async function tableArt(shifting){
   function warm(id){
     if(images[id])return;
     if(!pending.has(id)){
-      const first=id==='garden-flower'||id==='lotus-rise';
+      const first=id==='garden-flower'||id==='lotus-rise'||id==='pollen-dust';
       const task=loadAsset(id,first?'high':'low').then(([,image])=>{images[id]=image;}).finally(()=>pending.delete(id));
       pending.set(id,task);
     }
