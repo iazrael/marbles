@@ -20,6 +20,7 @@ const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=
 const params=new URLSearchParams(location.search);
 const polish=params.get('classic')!=='1';
 const shifting=polish&&document.body.hasAttribute('data-shifting-pillars');
+const leafPreview=shifting&&params.get('leaves')==='1';
 stage.toggleAttribute('data-botanical-props',shifting);
 const aim=polish?params.get('aim')!=='0':params.get('aim')==='1';
 const observe=params.get('observe')==='1';
@@ -33,7 +34,8 @@ const audio=createSound(stored('muted','0')==='1',shifting);
 const buildMode=$('buildMode');
 buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
 buildMode.title=(shifting?'温室白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+(shifting?' · 对局记录仅存本机':' · 记录'+(observe?'开':'关'));
-buildMode.toggleAttribute('data-preview',aim||observe);
+buildMode.toggleAttribute('data-preview',aim||observe||leafPreview);
+if(leafPreview){$('buildVersion').textContent='v1.6 试';buildMode.textContent='一池双叶';}
 
 const journal=shifting?createJournal():null;
 const presentation=shifting?createBallPresentation():null;
@@ -286,7 +288,6 @@ function resume(){
   if(run.phase==='playing')show('继续',.58);
 }
 pause.onclick=pauseGame;
-const leafPreview=shifting&&params.get('leaves')==='1';
 let twoLeaf=leafPreview?createTwoLeaf():null;
 function reset(){
   if(twoLeaf)twoLeaf=createTwoLeaf();

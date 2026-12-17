@@ -211,7 +211,10 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
   const garden=shifting?createGarden(canvas,Y,images):null;
-  const twoLeaf=shifting&&leafPreview?(await import('./two-leaf-art.js')).createTwoLeafArt(canvas,Y):null;
+  let twoLeaf=null;
+  if(shifting&&leafPreview)import('./two-leaf-art.js')
+    .then(({createTwoLeafArt})=>{twoLeaf=createTwoLeafArt(canvas,Y);})
+    .catch(()=>{}); // Cosmetic preview failure must not block a playable table.
   const kinetics=createKinetics(c,Y,light,rampDots,shifting?null:terminal);
   let railExit=-100;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
