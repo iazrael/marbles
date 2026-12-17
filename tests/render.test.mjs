@@ -33,12 +33,13 @@ test('Table is registered to physical coordinates; all add-on art retains an alp
   for(const id of [...Object.keys(SOCKETS),...gardenArt,...pollenArt,'pollen-pod','borrow-mushroom']){
     assert.equal(inspect(id).alpha,true,id);
   }
-  for(const name of gardenArt.filter(id=>id!=='heart-bloom')){
+  for(const name of gardenArt.filter(id=>id!=='heart-bloom'&&id!=='borrow-mushroom-stem')){
     const {width,height}=inspect(name);
     assert.equal(width,height);
     assert.equal(width%4,0);
     assert.ok(width/4>=192);
   }
+  assert.deepEqual(inspect('borrow-mushroom-stem'),{width:20,height:64,alpha:true});
   assert.deepEqual(inspect('borrow-mushroom-motion'),{width:832,height:832,alpha:true});
   assert.equal(inspect('chrome').width,inspect('chrome').height);
 });
