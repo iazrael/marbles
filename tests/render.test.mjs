@@ -28,6 +28,7 @@ function metadata(uri) {
 
 test('Table is registered to physical coordinates; all add-on art retains an alpha channel',()=>{
   const inspect=id=>metadata(new URL('../assets/'+id+'.webp',import.meta.url));
+  assert.deepEqual(inspect('rainforest'),{width:W,height:H,alpha:false});
   assert.deepEqual(inspect('conservatory'),{width:W,height:H,alpha:false});
   for(const id of [...Object.keys(SOCKETS),...gardenArt,...pollenArt,'pollen-pod']){
     assert.equal(inspect(id).alpha,true,id);
@@ -76,7 +77,8 @@ function canvas(){
     drawImage(image,...args){
       assert.ok(args.every(Number.isFinite));
       if(image.name)art.push([image.name,...args]);
-      if(image.art?.[0]?.[0]?.startsWith('conservatory'))art.push([image.art[0][0]]);
+      if(image.art&&image.width===80&&image.height===80)art.push(['resin',...args]);
+      if(['conservatory','rainforest'].includes(image.art?.[0]?.[0]))art.push([image.art[0][0]]);
     }
   },{get(target,key){
     if(key in target)return target[key];
@@ -183,7 +185,7 @@ test('living rack and last-shot practice share the botanical art on the default 
     const [water,lotus,...flowers]=surface.overlay.children;
     assert.equal(surface.overlay.hidden,!f.pillars);
     if(!f.pillars)return surface.art.map(([name])=>name);
-    assert.deepEqual(surface.art.map(([name])=>name),['conservatory-shift','chrome']);
+    assert.deepEqual(surface.art.map(([name])=>name),['rainforest','resin']);
     return [water.dataset.art,lotus.hidden?null:lotus.dataset.art,...flowers.slice(0,5).filter(el=>!el.hidden).map(el=>el.dataset.frame)];
   };
   assert.deepEqual(draw(),['heart-bloom',null,'0','0','0']);
@@ -208,7 +210,7 @@ test('living rack and last-shot practice share the botanical art on the default 
     Object.assign(f,practiceGardenFrame(drill));
     surface.art.length=0;
     renderer.render(f);
-    assert.deepEqual(surface.art.map(([name])=>name),['conservatory-shift']);
+    assert.deepEqual(surface.art.map(([name])=>name),['rainforest']);
     assert.equal(water.dataset.art,lotus.hidden?'heart-bloom':'lotus-pool-wave');
     assert.equal(lotus.style.maskImage,'','no hole for the hidden silver ball');
     assert.ok(surface.overlay.children.slice(2,5).every(el=>el.dataset.frame==='15'));
@@ -237,7 +239,7 @@ test('a blocked socket is never a raised flower; additions keep the other flower
     surface.art.length=0;
     renderer.render(f,events);
     assert.equal(surface.depth,0);
-    assert.equal(surface.art.at(-1)[0],'chrome');
+    assert.equal(surface.art.at(-1)[0],'resin');
     return surface.overlay.children.slice(2,7).filter(el=>!el.hidden).map(el=>el.dataset.frame);
   };
   draw();

@@ -20,6 +20,8 @@ const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=
 const params=new URLSearchParams(location.search);
 const polish=params.get('classic')!=='1';
 const shifting=polish&&document.body.hasAttribute('data-shifting-pillars');
+const venue=shifting?'雨林石潭':'雨后温室';
+const victory=shifting?'白荷盛放':'温室盛放';
 const leafPreview=shifting&&params.get('leaves')==='1';
 stage.toggleAttribute('data-botanical-props',shifting);
 const aim=polish?params.get('aim')!=='0':params.get('aim')==='1';
@@ -33,9 +35,9 @@ const audio=createSound(stored('muted','0')==='1',shifting);
 
 const buildMode=$('buildMode');
 buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
-buildMode.title=(shifting?'温室白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+(shifting?' · 对局记录仅存本机':' · 记录'+(observe?'开':'关'));
+buildMode.title=(shifting?'雨林白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+(shifting?' · 对局记录仅存本机':' · 记录'+(observe?'开':'关'));
 buildMode.toggleAttribute('data-preview',aim||observe||leafPreview);
-if(leafPreview){$('buildVersion').textContent='v1.6 试';buildMode.textContent='一池双叶';}
+if(leafPreview)buildMode.textContent='双叶试';
 
 const journal=shifting?createJournal():null;
 const presentation=shifting?createBallPresentation():null;
@@ -223,7 +225,7 @@ function updateModes(){
   $('hand').setAttribute('aria-pressed',String(oneHand));
   put('handTip',oneHand?'点任意一侧，两块挡板一起弹起。':'点左、右半屏，分别控制两块挡板。');
 }
-function openSheet(title,body,seal='雨后温室'){
+function openSheet(title,body,seal=venue){
   clearInput();silence();table.inert=true;
   put('heading',title);put('seal',seal);content.innerHTML=body;
   veil.hidden=false;sheet.scrollTop=0;sheet.focus({preventScroll:true});hud();
@@ -257,15 +259,15 @@ function pauseGame(){
   const current=drill??run;
   trace?.action('pause');journal?.save(trace,'paused');
   previousPhase=current.phase; current.phase='paused'; audio.pause(true);
-  const lesson=shifting?'击破所有花苞，等白荷盛开，再用挡板把球打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
+  const lesson=shifting?'击破花苞，等白荷盛开，再挥拍打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet(drill?'练习暂停':'已暂停',
     '<button id="continue" class="metal">继续'+(drill?'练习':'游戏')+'</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
     '<p id="handTip" class="tip"></p>'+
     (drill?'<button id="retryShot" class="dim">再试这球</button><button id="backToResult" class="dim">返回结算</button>':
-    '<p class="tip">'+lesson+'<br>'+(shifting?'走左坡沾满花粉，下次撞花苞可多破一朵。':'左坡充电，下一次撞灯可多亮一盏。')+'</p>'+
+    '<p class="tip">'+lesson+'<br>'+(shifting?'左坡沾满花粉，下次可多破一朵。':'左坡充电，下一次撞灯可多亮一盏。')+'</p>'+
     '<button id="restart" class="dim">重新开始</button>'+
-    '<small class="settingsSummary">'+buildMode.title+'</small>'),drill?'最后一拍 · 不计分':'雨后温室');
+    '<small class="settingsSummary">'+buildMode.title+'</small>'),drill?'最后一拍 · 不计分':venue);
   if(!drill)addExport();
   if(journal)addLogExport(content,journal);
   updateModes();
@@ -321,8 +323,8 @@ function offer(){
     return '<button class="choice" data-part="'+id+'"><img alt="" src="'+image+'">'+
       '<span><strong>'+o.name+'<small>'+o.place+'</small></strong>'+o.effect+'</span></button>';
   }).join('');
-  openSheet('种下一件机关', cards+
-    '<p class="tip">'+(shifting?'保留已击破的花苞':'已亮的花灯保留')+'，机关持续到本局结束。</p>',
+  openSheet(shifting?'种一株植物':'种下一件机关', cards+
+    '<p class="tip">'+(shifting?'已击破的花苞保留，植物持续到本局结束。':'已亮的花灯保留，机关持续到本局结束。')+'</p>',
     '第 '+run.number+' 球结束 · 还剩 '+(3-run.number)+' 球');
   let selection=0;
   for(const button of content.querySelectorAll('.choice')){
@@ -342,7 +344,7 @@ function offer(){
         tip.textContent='正在载入'+partCopy(button.dataset.part).name+'…';
         try{await pending;}
         catch{
-          if(ticket===selection)tip.textContent='未能载入，点选机关重试';
+          if(ticket===selection)tip.textContent=shifting?'未能载入，点选植物重试':'未能载入，点选机关重试';
           return;
         }
       }
@@ -366,15 +368,15 @@ function summary(){
   const stats=shifting?(run.blooms?'命中白荷 '+run.blooms+' 次':run.lit===lampMask(run)?'白荷已开':'击破 '+run.bestLit+' / 3 朵')
     :run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===lampMask(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
   const tip=available?'差最后一拍。练习用固定来球，不计分。':run.blooms
-   ?'再种一种机关，试试不同的球路。'
+   ?(shifting?'换一种植物，试试不同的球路。':'再种一种机关，试试不同的球路。')
    :polish&&run.lit===lampMask(run)?(shifting?'白荷已开。下一次，用挡板把球打中白荷。':'三灯已齐。下一次，用挡板把球打进金色花心。')
-   :run.rampCount===0?'试着用右挡板打进左侧的琥珀坡道。'
+   :run.rampCount===0?(shifting?'试着用右挡板打进左侧的树根坡道。':'试着用右挡板打进左侧的琥珀坡道。')
    :run.modules.includes('coil')?shifting?'先走左坡沾满花粉，再撞花粉荚，击破剩下的花苞。':'让蓄电的球撞到引雷柱，一次点亮三灯。':shifting?'从左坡沾满花粉，再撞花苞可多击破一朵。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
-  openSheet(run.blooms?'温室盛放':'雨歇了',
+  openSheet(run.blooms?victory:'雨歇了',
     '<div class="result"><b>'+digits(run.score)+'</b><p>'+stats+' · 最高连击 ×'+run.bestStreak+
     '</p><p>'+(isNew?'新纪录':'最佳')+' · '+digits(record)+'</p></div><p class="tip">'+tip+'</p>'+
     (available?'<button class="metal" id="lastShot">再试这球</button>':'')+
-    '<button class="'+(available?'dim':'metal')+'" id="again">再来一局</button>',run.blooms?'雨后温室 · 通关':'雨后温室 · 本局结束');
+    '<button class="'+(available?'dim':'metal')+'" id="again">再来一局</button>',venue+(run.blooms?' · 通关':' · 本局结束'));
   addExport();
   if(journal)addLogExport(content,journal);
   $('again').onclick=reset;
@@ -397,7 +399,7 @@ function bindPracticeButtons(){
 }
 function practiceResult(){
   const {success,message}=drill.result;
-  openSheet(success?'温室盛放':'这一拍未中',
+  openSheet(success?victory:'这一拍未中',
     '<p class="tip">'+(shifting?message.replaceAll('金心','白荷'):message)+'</p>'+
     '<button class="metal" id="retryShot">'+(success?'再练一球':'再试这球')+'</button>'+
     '<div class="toggleLine"><button class="dim" id="backToResult">返回结算</button>'+
@@ -425,7 +427,7 @@ function hud(){
   stage.toggleAttribute('data-drill',!!drill);
   if(drill){
     const won=drill.result?.success;
-    put('goal',won?'温室盛放':'');
+    put('goal',won?victory:'');
     put('chain',won?'一拍命中':drill.result?'这一拍未中':drill.preview?'准备接球':'');
     put('coach',drill.result?'练习不计分':'');
     if(feedbackUntil&&time>feedbackUntil)silence();
@@ -453,7 +455,7 @@ function hud(){
   put('goal',goal);
   if(phase==='playing'){
     const protect=run.protection>0||run.exitingLauncher&&run.saver;
-    put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:'雨后温室');
+    put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:venue);
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
     put('coach',heart||run.receiving||run.seed||p.state.magnetReady||p.state.ball.mode==='return'?''
@@ -514,7 +516,7 @@ function step(){
     else if(extras.some(ev=>ev.type==='bloom')) show(shifting?'白荷  +3 000':'盛放  +3 000',polish ? .92 : 1.35,4,'bright');
     else if(extras.some(ev=>ev.type==='discharge'))show(shifting?'连锁击破':'连锁点灯',.92,3,'spark');
     else if(e.type==='pull'&&!shifting)show('磁花牵引 · 踏上左坡',1.1,3);
-    else if(e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show(shifting?'琥珀坡道 · 花粉已满':'琥珀坡道 · 充电',1.08,2,'spark');
+    else if(e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show(shifting?'树根坡道 · 花粉已满':'琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);
     else if(e.type==='magnet'&&!e.cradle&&!shifting)show('磁花回弹',.72,1);
     if(e.type==='drain'){
@@ -578,7 +580,7 @@ function loop(stamp){
 }
 function fail(error){
   running=false;audio.pause(true);
-  console.error('温室无法运行',error);
+  console.error(venue+'无法运行',error);
   $('boot').hidden=false;
   $('boot').innerHTML='<div class="intro"><h1>球台未能就绪</h1><button class="metal" id="retry">重新载入</button></div>';
   $('retry').onclick=()=>location.reload();

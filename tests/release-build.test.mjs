@@ -30,11 +30,18 @@ test('production ships shifting pillars by default and keeps the prior editions 
   assert.match(entry,/<body data-shifting-pillars>/);
   assert.ok(entry.includes('击破所有花苞后可击中白荷'));
   assert.ok(!legacy.includes('白荷')&&!dual.includes('白荷'));
-  assert.ok(entry.includes('./'+path+'/assets/conservatory-shift.webp'));
-  assert.ok(entry.includes('./'+path+'/assets/conservatory-shift.avif'));
+  assert.ok(entry.includes('./'+path+'/assets/rainforest.webp'));
+  assert.ok(entry.includes('./'+path+'/assets/rainforest.avif'));
   assert.ok(!entry.includes('/assets/conservatory.webp'));
+  assert.ok(!entry.includes('/assets/chrome.webp'));
+  assert.match(entry,/雨林石潭/);
+  assert.doesNotMatch(entry,/温室|银球/);
+  for(const page of [legacy,dual]){
+    assert.doesNotMatch(page,/雨林石潭|rainforest/);
+    assert.match(page,/雨后温室/);
+  }
   assert.ok(entry.includes('rel="modulepreload" href="./'+path+'/src/render.js"'));
-  const bootSprites=['conservatory-shift.avif','chrome.webp','garden-core.webp'];
+  const bootSprites=['rainforest.avif','garden-core.webp'];
   const bootBytes=await Promise.all(bootSprites.map(async name=>{
     assert.ok(entry.includes('./'+path+'/assets/'+name));
     return (await readFile(join(dir,'dist',path,'assets',name))).length;
@@ -52,7 +59,7 @@ test('production ships shifting pillars by default and keeps the prior editions 
   assert.match(preview,/v1\.4 试玩/);
   assert.ok(!preview.includes('data-three-ball='));
   assert.ok(preview.includes('src="./prototype/boot.js"'));
-  for(const url of ['style.css','prototype/boot.js','assets/conservatory.webp','assets/conservatory-shift.webp','src/boot.js']) {
+  for(const url of ['style.css','prototype/boot.js','assets/conservatory.webp','assets/rainforest.webp','src/boot.js']) {
     await access(join(dir,'dist',path,url));
   }
   for(const sprite of [

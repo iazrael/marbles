@@ -1,7 +1,7 @@
 import { renderDensity } from './presentation.js';
 import { createGarden, gardenArt } from './pillar-art.js';
 import { iris, teaching } from './iris.js';
-import { returnRail } from './return-rail.js';
+import { returnRail, bakeRunnel } from './return-rail.js';
 import { marks } from './aim.js';
 // 雨后温室 • rendered in world pixels. The photographs in assets are clean plates
 // and individual pieces. The original table includes three unlit cap bodies; the
@@ -65,10 +65,10 @@ async function shiftPlate(){
   if(plate){
     try{
       await plate.decode();
-      return ['conservatory-shift',plate];
+      return ['rainforest',plate];
     }catch{/* The selected AVIF may be unavailable. Retry the WebP. */}
   }
-  return loadAsset('conservatory-shift');
+  return loadAsset('rainforest');
 }
 
 // A ball can reach the lotus immediately: all playable states (garden-core)
@@ -78,9 +78,9 @@ async function shiftPlate(){
 async function tableArt(shifting){
   if(!shifting)return {images:Object.fromEntries(await Promise.all(layers.map(id=>loadAsset(id))))};
   const images=Object.fromEntries(await Promise.all([
-    shiftPlate(), loadAsset('garden-core'), loadAsset('chrome'),
+    shiftPlate(), loadAsset('garden-core'),
   ]));
-  const plate=images['conservatory-shift'];
+  const plate=images['rainforest'];
   document.body?.style.setProperty('--table-photo','url("'+(plate.currentSrc||plate.src)+'")');
   const pending=new Map();
   function warm(id){
@@ -111,7 +111,32 @@ function softSprite(tint){
 const rampDots=[[243,700],[182,662],[119,604],[96,525],[111,462],[152,401],[236,356],[285,314],[298,273],[295,224],[326,194],[415,164],[540,151],[632,153],[687,170],[712,193]];
 const metal=['#271b11','#be7e3b','#ffe9aa','#805123','#311f14','#aa7f42','#ffdb95','#42250d'];
 const pearlescent=['#836743','#efdcba','#fff8e6','#e8d2b5','#ddccb6','#a57844'];
-function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
+const bark=['#342616','#886344','#b29062','#72583c'];
+const rootFace=['#fff0c4','#e1c085','#bd955a','#845f34'];
+function resinSeed(){
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=80;
+  const g=sprite.getContext('2d');
+  g.scale(40/R,40/R);
+  g.translate(R,R);
+  oval(g,0,0,R-1,R-1,stops(g.createRadialGradient(-R*.29,-R*.31,0,0,0,R),
+    ['#fffdeb','#fff4bd','#ffdb72','#f6aa37','#b95b16']));
+  g.save();g.beginPath();g.arc(0,0,R-1,0,TAU);g.clip();
+  for(const [y,alpha] of [[-3,.19],[.25,.26],[.66,.21]]){
+    g.beginPath();g.moveTo(-R,.18*R);g.quadraticCurveTo(0,y*R*.6,R*.84,-.42*R);
+    g.strokeStyle='rgba(166,92,35,'+alpha+')';g.lineWidth=1.15;g.stroke();
+  }
+  // A pale eccentric embryo suspended in the resin, not a mirrored horizon.
+  g.beginPath();g.moveTo(-R*.55,R*.1);
+  g.quadraticCurveTo(-R*.09,R*.5,R*.63,-R*.34);
+  g.quadraticCurveTo(R*.1,R*.86,-R*.55,R*.1);
+  g.fillStyle='#fff9ccf0';g.fill();
+  oval(g,-R*.31,-R*.4,R*.25,R*.14,'#fffef6');
+  oval(g,R*.27,R*.24,R*.075,R*.06,'#ffedaaae');
+  g.restore();
+  return sprite;
+}
+function bat(c,spec,angle,y,lit,hint,tapCue,receiving,natural=false){
   const flip=spec.x>W/2, len=spec.len;
   // A depth stack parallel to the table normal, not to the rotating bat.
   function outline(inset) {
@@ -128,15 +153,24 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
     outline(0);c.fillStyle=col;c.fill();c.restore();
   }
   c.rotate(a);outline(0);
-  c.fillStyle=stops(c.createLinearGradient(-24,0,len+24,0),metal);c.fill();
+  c.fillStyle=stops(c.createLinearGradient(-24,0,len+24,0),natural?bark:metal);c.fill();
   c.strokeStyle='#39200d';c.lineWidth=2.4;c.stroke();
-  outline(4);c.fillStyle=stops(c.createLinearGradient(0,-28,0,28),pearlescent);c.fill();
-  c.lineWidth=1.4;c.strokeStyle='#fff0cf';c.stroke();
+  outline(4);c.fillStyle=stops(c.createLinearGradient(0,-28,0,28),natural?rootFace:pearlescent);c.fill();
+  c.lineWidth=1.4;c.strokeStyle=natural?'#b18d63':'#fff0cf';c.stroke();
   c.save();outline(7);c.clip();
-  const glint=c.createLinearGradient(0,0,len,0);
-  glint.addColorStop(.16,'#fff0');glint.addColorStop(.48,'#ffebdf80');glint.addColorStop(.9,'#fffded2e');
-  c.fillStyle=glint;c.fillRect(0,-32,len+32,64);
-  if(lit){c.fillStyle='#ffd46145';c.fillRect(0,-32,len+32,64);}
+  if(natural){
+    // Irregular grain follows the length of the root, not the light reflection.
+    for(let i=0;i<7;i++){
+      const h=-21+i*7;
+      c.beginPath();c.moveTo(-28,h+6);c.bezierCurveTo(len*.22,h-17+i,len*.43,h+12,len+8,h*.46);
+      c.strokeStyle=i%3?'#613b2460':'#f2deb280';c.lineWidth=i%3?1.4:2.2;c.stroke();
+    }
+  }else{
+    const glint=c.createLinearGradient(0,0,len,0);
+    glint.addColorStop(.16,'#fff0');glint.addColorStop(.48,'#ffebdf80');glint.addColorStop(.9,'#fffded2e');
+    c.fillStyle=glint;c.fillRect(0,-32,len+32,64);
+  }
+  if(lit){c.fillStyle=natural?'#fff0b940':'#ffd46145';c.fillRect(0,-32,len+32,64);}
   if(hint&&flip){
     // Inlaid brass on ivory. Stay inside the existing face clip and below
     // the silver ball. A solid highlight, never a pulsing predicted path.
@@ -180,11 +214,21 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
     path(c,[[near+28,-9],[tip-10,-9]],'#fffde3',2.5);
   }
   c.restore();
-  oval(c,0,0,30,27,stops(c.createLinearGradient(-22,-9,22,9),metal),'#342616',2);
-  oval(c,0,0,22,20,'#64411d','#f5d79b',2);
-  oval(c,0,-2,17,15,stops(c.createLinearGradient(-9,-14,9,10),['#ffefc7','#975d25','#40250f','#dfaf64']),'#180d08',2);
-  oval(c,0,-2,10,9,lit?'#ffe79e':'#675541','#e0ad67',1.6);
-  path(c,[[-7,-2],[7,-2]],'#271d14',2.6);
+  if(natural){
+    // A folded sprout at the root instead of a machined pivot.
+    c.beginPath();c.moveTo(-23,15);c.quadraticCurveTo(-26,-26,32,-15);
+    c.quadraticCurveTo(20,15,-23,15);
+    c.fillStyle=stops(c.createLinearGradient(-12,-12,7,17),['#c3d885','#769b46','#365231']);c.fill();
+    c.lineWidth=2;c.strokeStyle='#4e5328';c.stroke();
+    c.beginPath();c.moveTo(-21,14);c.quadraticCurveTo(-5,-3,25,-12);
+    c.strokeStyle=lit?'#fff1b0':'#d8e59b';c.stroke();
+  }else{
+    oval(c,0,0,30,27,stops(c.createLinearGradient(-22,-9,22,9),metal),'#342616',2);
+    oval(c,0,0,22,20,'#64411d','#f5d79b',2);
+    oval(c,0,-2,17,15,stops(c.createLinearGradient(-9,-14,9,10),['#ffefc7','#975d25','#40250f','#dfaf64']),'#180d08',2);
+    oval(c,0,-2,10,9,lit?'#ffe79e':'#675541','#e0ad67',1.6);
+    path(c,[[-7,-2],[7,-2]],'#271d14',2.6);
+  }
   c.restore();
 }
 
@@ -210,13 +254,14 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const [x,y]=coilPin('crown',coilWidth,coilHeight,retract);
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
+  const seedSprite=shifting?resinSeed():null;
   const garden=shifting?createGarden(canvas,Y,images):null;
   let twoLeaf=null;
   if(shifting&&leafPreview)import('./two-leaf-art.js')
     .then(({createTwoLeafArt})=>{twoLeaf=createTwoLeafArt(canvas,Y);})
     .catch(()=>{}); // Cosmetic preview failure must not block a playable table.
   const kinetics=createKinetics(c,Y,light,rampDots,shifting?null:terminal);
-  let railExit=-100;
+  let railExit=-100,runnel=null;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
@@ -242,7 +287,8 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const w=Math.round(width*density),h=Math.round(height*density);
     if(w===canvas.width&&h===canvas.height&&w===base.width&&h===base.height)return;
     canvas.width=base.width=w;canvas.height=base.height=h;scale=w/W;extra=h/scale-H;
-    paintBase(base,images[shifting?'conservatory-shift':'conservatory'],w,h);
+    if(shifting)runnel=bakeRunnel(Y,images['garden-core']);
+    paintBase(base,images[shifting?'rainforest':'conservatory'],w,h);
     trail.length=0;haveBall=false;
   }
   function paintBase(surface,plate,w,h){
@@ -311,6 +357,36 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const pulled=f.ball.mode==='ready'?f.power:0;
     const y=Y(LAUNCH.y+48*pulled)+R-1;
     const end=Y(1062)+27*pulled;
+    if(shifting){
+      // A curved living stem pulls a shallow stone cup. Its visible travel
+      // is exactly that of the old plunger; no gameplay geometry is altered.
+      c.save();
+      c.beginPath();c.moveTo(x,y+7);c.bezierCurveTo(x-13,y+(end-y)*.32,x+9,end-34,x,end-5);
+      c.lineWidth=25;c.strokeStyle='#292c1d';c.stroke();
+      c.lineWidth=16;c.strokeStyle=stops(c.createLinearGradient(x-13,0,x+13,0),['#3b4b27','#9b9c59','#4b5934']);c.stroke();
+      c.lineWidth=2;c.strokeStyle='#d4ce8b88';c.stroke();
+      oval(c,x,end-5,28,17,'#3a4035','#212d27',3);
+      oval(c,x-2,end-9,24,12,stops(c.createLinearGradient(x-17,end-19,x+19,end+3),['#a9a58a','#777b67','#454b40']),'#505344',1.5);
+      oval(c,x-8,end-13,11,4,'#6a7b48');
+      // Swept sepals cradle the seed; the plunger's contact point stays fixed.
+      for(const side of [-1,1]){
+        c.beginPath();c.moveTo(x,y+16);
+        c.quadraticCurveTo(x+30*side,y+7,x+31*side,y-17);
+        c.quadraticCurveTo(x+8*side,y-6,x,y+16);
+        c.fillStyle=stops(c.createLinearGradient(x,y-14,x,y+16),['#c9d983','#77933c','#324628']);c.fill();
+        c.strokeStyle='#334126';c.lineWidth=2;c.stroke();
+      }
+      if(f.phase==='ready'){
+        light('#e2bc77',x,y+3,60,53,.18+pulled*.42);
+        for(let i=0;i<6;i++){
+          const sy=Y(797-i*35),sx=x-2-i*3,on=i<Math.round(6*pulled);
+          const paint=on?'#ffeba8':'#b2a86f93';
+          path(c,[[sx-10,sy+3],[sx+2,sy-5],[sx+10,sy-6]],paint,2.5);
+          if(on)light('#e2bd73',sx+2,sy,21,17,.32);
+        }
+      }
+      c.restore();return;
+    }
     // The sliding barrel has a fluted grip and thin warm contact reflections.
     // An offset highlight on each visible coil conveys the tight helix.
     const brass=stops(c.createLinearGradient(x-27,0,x+27,0),metal);
@@ -484,7 +560,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     }
     c.restore();
   }
-  function silver(f){
+  function marble(f){
     const b=f.ball;
     if(b.mode==='drained'){haveBall=false;trail.length=0;return;}
     const charged=f.charged||b.mode==='ramp';
@@ -492,7 +568,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     const chargeTint=f.pillars?color.gold:color.ice;
     const aura=f.seed==='coil'?chargeTint:f.seed==='vine'?color.jade:
       f.receiving==='magnet'?(f.pillars?'#ff986a':color.lavender):f.receiving==='vine'?color.jade:null;
-    const tint=charged?chargeTint:aura||'#d5ecfd';
+    const tint=charged?chargeTint:aura||(shifting?'#ffe39a':'#d5ecfd');
     c.save();
     if(haveBall&&f.dt>0&&speed>50&&!f.reducedMotion&&Math.hypot(x-previousX,y-previousY)<172){
       trail.push({x:previousX,y:previousY,t:f.time});
@@ -534,11 +610,14 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     if(b.mode==='ready')light('#fff3ce',x,y,54,50,.37+(f.reducedMotion?0:.12*Math.sin(f.time*4)));
     c.globalCompositeOperation='source-over';
     c.save();c.beginPath();c.arc(x,y,R,0,TAU);c.clip();
-    c.drawImage(images.chrome,x-R-1,y-R-1,2*R+2,2*R+2);
-    c.globalCompositeOperation='screen';
-    light('#dcecff',x-6+7*Math.sin(b.x*.016),y-10,12,8,.62);
+    if(shifting)c.drawImage(seedSprite,x-R-1,y-R-1,2*R+2,2*R+2);
+    else{
+      c.drawImage(images.chrome,x-R-1,y-R-1,2*R+2,2*R+2);
+      c.globalCompositeOperation='screen';
+      light('#dcecff',x-6+7*Math.sin(b.x*.016),y-10,12,8,.62);
+    }
     c.restore();
-    oval(c,x,y,R,R,null,charged?(f.pillars?'#ffdc7c':'#76fbff'):'#f9f4d9cd',charged?2.9:1.5);
+    oval(c,x,y,R,R,null,charged?(f.pillars?'#ffdc7c':'#76fbff'):shifting?'#693218':'#f9f4d9cd',charged?2.9:1.5);
     c.restore();
   }
   function render(f,events=[]){
@@ -555,7 +634,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     lights(f);
     if(polish){
       const riding=f.companion?.mode==='return'?{...f,ball:f.companion}:f;
-      returnRail(c,Y,light,riding,f.time-railExit);
+      returnRail(c,Y,light,riding,f.time-railExit,runnel);
       if(!f.pillars)iris(c,Y,light,f,f.time-surge);
     }
     garden?.draw(f,H+extra,events);
@@ -567,12 +646,12 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       const left=i===0;
       const inlay=left?(f.magnetReady||f.receiving==='magnet'?(f.pillars?'cup':'magnet'):null):
         (f.receiving==='vine'?'vine':null);
-      bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue,inlay);
+      bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue,inlay,shifting);
     }
     effects(f);
     kinetics.draw(f.time,f.reducedMotion,f.pillars?.posts??BUMPERS);
     overlay?.inlay(c,Y,light,f);
-    if(!f.drill?.result?.success)silver(f);
+    if(!f.drill?.result?.success)marble(f);
     overlay?.foreground(c,Y,light,f);
   }
   resize(canvas.clientWidth||W,canvas.clientHeight||H,window.devicePixelRatio||1);

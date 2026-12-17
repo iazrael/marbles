@@ -134,3 +134,40 @@ header{position:absolute;inset:0 0 auto;z-index:2;padding:calc(var(--safeTop) + 
 /* Warm pollen feedback is limited to the current botanical table. */
 #stage[data-botanical-props].charged #goal{color:#ffe0a1;text-shadow:0 0 9px #eaa74c80,0 2px 2px #000}
 #stage[data-botanical-props] #feedback.spark{color:#ffe0a1}
+
+/* Current edition only. Keep the original greenhouse controls in the archives
+   and classic mode. Mossed stone, warm wood and translucent seeds. */
+body[data-shifting-pillars]:not([data-classic-table]){
+ --metal:linear-gradient(137deg,#abb37b,#597055 48%,#6c7854);
+ --glass:linear-gradient(154deg,#314c40,#142d27 66%,#0a201c);
+ --cut:none;--gold:#f1e7c6;
+}
+[data-botanical-props] :is(#plaque,#score,#practiceTitle){border-radius:14px 9px 16px 10px}
+[data-botanical-props] :is(#score,#practiceTitle){background:var(--glass);box-shadow:inset 0 3px 8px #091e18;color:#fff0cb;text-shadow:0 1px 3px #000}
+[data-botanical-props] #balls i:not(.spent){
+ background:radial-gradient(ellipse at 36% 31%,#fffdea 5%,#ffea9d 28%,#fcb447 59%,#914c16 83%);
+ box-shadow:0 0 0 1px #79411d,0 0 7px #f29b3738;
+}
+[data-botanical-props] #balls .spent{box-shadow:0 0 0 1px #657658,inset 0 3px 6px #0009}
+[data-botanical-props] #pause span,[data-botanical-props] #pause span:before{border-radius:58% 43% 49% 44%}
+[data-botanical-props] :is(#pause span:after,.paddle:before){border-color:#b3c595}
+[data-botanical-props] .paddle:before{opacity:.35}
+[data-botanical-props] .wing{background:linear-gradient(#ead7a0,#bc905b);border-color:#715130;border-radius:53% 9px 40% 15px}
+[data-botanical-props] .wing:before{inset:43% 5% auto;height:1.5px;background:#71472b8a;transform:rotate(-3deg)}
+[data-botanical-props] .wing:after{background:#547433;border-radius:99% 0;width:25%}
+[data-botanical-props] .rule,[data-botanical-props] #seal:before,[data-botanical-props] #seal:after{background:linear-gradient(90deg,transparent,#96ac70)}
+[data-botanical-props] .rule:after,[data-botanical-props] #launch:before,[data-botanical-props] #launch:after{background:#b5cc83;border-radius:90% 0;width:9px;transform:rotate(8deg);box-shadow:none}
+[data-botanical-props] #launch:after{transform:scaleX(-1)}
+[data-botanical-props] #launch{
+ border-radius:22px 11px 24px 14px;border-color:#95ae72;color:#fff5d3;
+ background:radial-gradient(ellipse at 14% 0,#63814e55,transparent 54%),linear-gradient(168deg,#32553b,#18382b 76%);
+ box-shadow:0 3px 0 #0a221e,0 5px 12px #000a,inset 0 -3px 0 #081a157a;
+}
+[data-botanical-props].charging #launch{box-shadow:0 0 14px #ffbd4555,inset 0 0 11px #ffe69e45;border-color:#f8d280}
+[data-botanical-props] #sheet{border-color:#80936a;border-radius:25px 17px 29px 14px;box-shadow:0 15px 62px #010805,inset 0 -4px 0 #0b1818}
+[data-botanical-props] #seal,[data-botanical-props] .choice small{color:#c1d8a4}
+[data-botanical-props] .metal{background:linear-gradient(165deg,#d9e6a3,#a4c579);border-color:#b3cf90;box-shadow:inset 0 -3px 0 #668540,0 2px 7px #0005;color:#102621}
+[data-botanical-props] .dim,[data-botanical-props] #content .choice{border-color:#708863}
+[data-botanical-props] #content button{border-radius:16px 9px 18px 10px}
+[data-botanical-props] .result{border-color:#738c5766}
+[data-botanical-props] #buildMode[data-preview]{color:#c0dba1}

@@ -40,7 +40,61 @@ function lid(c,opening){
   for(const x of [-51,-16,19])c.fillRect(x,-6,32,12);
 }
 
-export function returnRail(c,Y,light,f,exitAge){
+// Bake a wet, interrupted root bank once per projection, never in the draw
+// loop. Distances are measured along the real, projected return route.
+export function bakeRunnel(Y,atlas){
+  const sheet=document.createElement('canvas'),x=162,y=Math.floor(Y(680))-48;
+  sheet.width=420;sheet.height=Math.ceil(Y(880))-y+54;
+  const c=sheet.getContext('2d');
+  c.translate(-x,-y);
+  const nodes=returnPath.nodes.map(p=>[p.x,Y(p.y)]);
+  const normals=nodes.map((p,i)=>{
+    const a=nodes[i-1]||p,b=nodes[i+1]||p;
+    const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);
+    return [-dy/d,dx/d];
+  });
+  // Taper both ends of each brush mark. The underlying stone supplies grain.
+  function wash(a,b,offset,radius,tint){
+    c.beginPath();
+    for(const side of [1,-1])for(let j=0;j<=b-a;j++){
+      const i=side===1?a+j:b-j, t=(i-a)/(b-a);
+      const [px,py]=nodes[i],[nx,ny]=normals[i];
+      const d=offset+side*radius*Math.sin(Math.PI*t)**.56*(1+.14*Math.sin(i*1.35+radius))+
+        2.6*Math.sin(.61*i+offset)+1.3*Math.cos(1.74*i);
+      c.lineTo(px+nx*d,py+ny*d);
+    }
+    c.closePath();c.fillStyle=tint;c.fill();
+  }
+  wash(4,60,0,32,'#0313113b');
+  wash(4,59,1,27,'#536d654f');
+  wash(8,55,3,13,'#8db8ad42');
+  // The lower-left cell of the 2×2 launch atlas is the actual pond.
+  // Mirror its wet pebbles inside the wash, without adding a new download.
+  c.save();c.globalCompositeOperation='source-atop';c.globalAlpha=.68;
+  const cell=atlas.width/2;
+  for(let row=0;row*84<sheet.height;row++)for(let col=0;col*96<sheet.width;col++){
+    const sx=col%2?-1:1,sy=row%2?-1:1;
+    c.setTransform(sx,0,0,sy,(col+col%2)*96,(row+row%2)*84);
+    c.drawImage(atlas,.29*cell,1.42*cell,.45*cell,.32*cell,0,0,96,84);
+  }
+  c.restore();
+  for(const [a,b,d] of [[9,27,-25],[20,34,-31],[29,45,-22],[39,53,-18]]){
+    wash(a,b,d,9,'#0a130f80');
+    wash(a,b,d+1,6,'#61472d9a');
+    wash(a,b-3,d+4,2,'#c2a87c96');
+    wash(a+2,b-4,d-5,4,'#647232a6');
+    wash(a+2,b-7,d-3,1.6,'#c3bd79a6');
+  }
+  // Broken reflections, not a continuous line or an aim guide.
+  for(let i=8;i<51;i+=3){
+    const d=15*Math.sin(i*1.32);
+    wash(i,i+5,d,1.5,'#93c7b683');
+    wash(i+1,i+3,d+2,1.2,'#eefed8a3');
+  }
+  return {sheet,x,y};
+}
+
+export function returnRail(c,Y,light,f,exitAge,runnel=null){
   if(!f.blooms||f.drill)return;
   const moving=f.ball.mode==='return';
   const t=moving?f.ball.progress*returnTime:returnTime;
@@ -54,6 +108,12 @@ export function returnRail(c,Y,light,f,exitAge){
   }
   c.save();
   c.globalAlpha=early*(.28+.72*active);
+  if(runnel){
+    c.globalAlpha*=active*(f.reducedMotion?1:clamp((t-.11)/.13));
+    if(active)c.drawImage(runnel.sheet,runnel.x,runnel.y);
+    c.restore();
+    return;
+  }
   if(active){
     c.save();c.lineCap='butt';
     c.beginPath();c.moveTo(nodes[0].x,Y(nodes[0].y));
