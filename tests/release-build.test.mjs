@@ -64,9 +64,9 @@ test('production ships shifting pillars by default and keeps the prior editions 
   }
   for(const sprite of [
     'garden-flower','heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall',
-    'pollen-pod','pollen-hit','pollen-dust','spring-cup','spring-cup-motion',
+    'pollen-pod','pollen-hit','pollen-dust','borrow-mushroom','borrow-mushroom-motion',
   ]) await access(join(dir,'dist',path,'assets',sprite+'.webp'));
-  for(const page of ['', 'three-ball']) for (const sprite of ['pollen-pod','spring-cup']) {
+  for(const page of ['', 'three-ball']) for (const sprite of ['pollen-pod','borrow-mushroom']) {
     await assert.rejects(access(join(dir,'dist',page,'assets',sprite+'.webp')),
       'botanical choice thumbs must load only from the versioned runtime');
   }

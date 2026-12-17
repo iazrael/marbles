@@ -27,7 +27,7 @@ test('flower rests for the actual physics exclusion window, including vine rescu
   assert.equal(p.flowerRest(),0);
 });
 
-test('coral cup follows real high and cradle events and leaves a cutout for the ball',()=>{
+test('apricot mushroom follows real high and cradle events and leaves a cutout for the ball',()=>{
   const field={after(el){this.layer=el;},ownerDocument:{createElement:()=>({
     children:[],style:{},dataset:{},append(el){this.children.push(el);},setAttribute(){}
   })}};
@@ -40,9 +40,15 @@ test('coral cup follows real high and cradle events and leaves a cutout for the 
   assert.ok(cup.hidden&&root.hidden);
   f.modules=['magnet'];
   assert.equal(draw(),0);
+  assert.equal(cup.dataset.sheet,'borrow-mushroom-motion');
+  assert.equal(root.dataset.sheet,'borrow-mushroom-motion');
+  assert.equal(root.dataset.frame,'15');
   assert.match(cup.style.maskImage,/50% 50%/);
   f.magnetReady=true;
   assert.equal(draw(),1);
+  f.reducedMotion=true;
+  assert.equal(draw(),1,'armed low-send silhouette also appears with reduced motion');
+  f.reducedMotion=false;
   f.magnetReady=false;
   f.ball.y+=62;
   draw();

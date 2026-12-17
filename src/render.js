@@ -92,7 +92,7 @@ async function tableArt(shifting){
     }
     return pending.get(id);
   }
-  const moduleArt={coil:'pollen-hit',magnet:'spring-cup-motion',vine:'vine'};
+  const moduleArt={coil:'pollen-hit',magnet:'borrow-mushroom-motion',vine:'vine'};
   for(const id of [...gardenArt,...pollenArt,'vine']){
     if(id==='heart-bloom')continue; // static pond is in garden-core
     warm(id)?.catch(()=>{}); // Cosmetic layers degrade to the underlying art.

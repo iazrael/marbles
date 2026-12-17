@@ -302,13 +302,13 @@ function reset(){
 }
 const botanicalCards={
   coil:new URL('../assets/pollen-pod.webp',import.meta.url).href,
-  magnet:new URL('../assets/spring-cup.webp',import.meta.url).href,
+  magnet:new URL('../assets/borrow-mushroom.webp',import.meta.url).href,
 };
 function partCopy(id){
   if(shifting&&id==='coil')return {...parts.coil,name:'花粉荚',effect:'挥拍撞荚，下次多破一朵；满粉撞荚全破',hint:'先走左坡，再撞右上花粉荚'};
-  if(shifting&&id==='magnet')return {...parts.magnet,name:'弹弹花',
+  if(shifting&&id==='magnet')return {...parts.magnet,name:'借力菇',
     effect:oneHand?'松手高弹，提前按住任一侧送回左挡板':'松手高弹，提前按住左侧送回左挡板',
-    hint:oneHand?'入花前按住任一侧，左挡板接球':'入花前按住左侧，左挡板接球'};
+    hint:oneHand?'碰菇前按住任一侧，左挡板接球':'碰菇前按住左侧，左挡板接球'};
   if(shifting&&id==='vine')return {...parts.vine,effect:'救回反击，多击破一朵'};
   if(polish&&oneHand&&id==='magnet'){
     return {...parts.magnet,effect:'提前按住，入花送左板',hint:'入花前按住任一侧，左板托球'};
@@ -323,8 +323,8 @@ function offer(){
     return '<button class="choice" data-part="'+id+'"><img alt="" src="'+image+'">'+
       '<span><strong>'+o.name+'<small>'+o.place+'</small></strong>'+o.effect+'</span></button>';
   }).join('');
-  openSheet(shifting?'种一株植物':'种下一件机关', cards+
-    '<p class="tip">'+(shifting?'已击破的花苞保留，植物持续到本局结束。':'已亮的花灯保留，机关持续到本局结束。')+'</p>',
+  openSheet(shifting?'选个帮手':'种下一件机关', cards+
+    '<p class="tip">'+(shifting?'已击破的花苞保留，选中的帮手留到本局结束。':'已亮的花灯保留，机关持续到本局结束。')+'</p>',
     '第 '+run.number+' 球结束 · 还剩 '+(3-run.number)+' 球');
   let selection=0;
   for(const button of content.querySelectorAll('.choice')){
@@ -344,7 +344,7 @@ function offer(){
         tip.textContent='正在载入'+partCopy(button.dataset.part).name+'…';
         try{await pending;}
         catch{
-          if(ticket===selection)tip.textContent=shifting?'未能载入，点选植物重试':'未能载入，点选机关重试';
+          if(ticket===selection)tip.textContent=shifting?'未能载入，点选卡片重试':'未能载入，点选机关重试';
           return;
         }
       }
@@ -368,7 +368,7 @@ function summary(){
   const stats=shifting?(run.blooms?'命中白荷 '+run.blooms+' 次':run.lit===lampMask(run)?'白荷已开':'击破 '+run.bestLit+' / 3 朵')
     :run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===lampMask(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
   const tip=available?'差最后一拍。练习用固定来球，不计分。':run.blooms
-   ?(shifting?'换一种植物，试试不同的球路。':'再种一种机关，试试不同的球路。')
+   ?(shifting?'换个帮手，试试不同的球路。':'再种一种机关，试试不同的球路。')
    :polish&&run.lit===lampMask(run)?(shifting?'白荷已开。下一次，用挡板把球打中白荷。':'三灯已齐。下一次，用挡板把球打进金色花心。')
    :run.rampCount===0?(shifting?'试着用右挡板打进左侧的树根坡道。':'试着用右挡板打进左侧的琥珀坡道。')
    :run.modules.includes('coil')?shifting?'先走左坡沾满花粉，再撞花粉荚，击破剩下的花苞。':'让蓄电的球撞到引雷柱，一次点亮三灯。':shifting?'从左坡沾满花粉，再撞花苞可多击破一朵。':'从左坡充电，再撞一盏花灯，可多亮一盏。';

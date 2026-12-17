@@ -30,7 +30,7 @@ test('Table is registered to physical coordinates; all add-on art retains an alp
   const inspect=id=>metadata(new URL('../assets/'+id+'.webp',import.meta.url));
   assert.deepEqual(inspect('rainforest'),{width:W,height:H,alpha:false});
   assert.deepEqual(inspect('conservatory'),{width:W,height:H,alpha:false});
-  for(const id of [...Object.keys(SOCKETS),...gardenArt,...pollenArt,'pollen-pod']){
+  for(const id of [...Object.keys(SOCKETS),...gardenArt,...pollenArt,'pollen-pod','borrow-mushroom']){
     assert.equal(inspect(id).alpha,true,id);
   }
   for(const name of gardenArt.filter(id=>id!=='heart-bloom')){
@@ -39,6 +39,7 @@ test('Table is registered to physical coordinates; all add-on art retains an alp
     assert.equal(width%4,0);
     assert.ok(width/4>=192);
   }
+  assert.deepEqual(inspect('borrow-mushroom-motion'),{width:832,height:832,alpha:true});
   assert.equal(inspect('chrome').width,inspect('chrome').height);
 });
 

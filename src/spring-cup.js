@@ -2,7 +2,7 @@ import { SOCKETS, R } from './contract.js';
 
 const seat=SOCKETS.magnet;
 const reach=seat.r+R/2;
-const art='spring-cup-motion';
+const art='borrow-mushroom-motion';
 // Contact, squash, release, overshoot, settle. Only a real cradle event
 // gets the long low stroke; an ordinary shot can also miss the ramp.
 const spring=[2,3,4,5,5,6,7,7,14,13];

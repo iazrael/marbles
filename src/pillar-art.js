@@ -4,7 +4,7 @@ import { createCup } from './spring-cup.js';
 import { createPollen } from './pollen.js';
 import { HEART, SOCKETS, R, W } from './contract.js';
 
-export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','spring-cup-motion'];
+export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','borrow-mushroom-motion'];
 const fallFraction=30/48; // 250 ms of the existing 400 ms rack transition.
 
 export function lotusFrame(open,motion,reduced){
