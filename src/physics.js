@@ -3,6 +3,7 @@
 // This module deliberately owns neither score, inventory nor wall-clock time.
 import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP, HEART } from './contract.js';
 import { track, returnPath, gatherTime, returnTime } from './tracks.js';
+import { makeFrogChase } from './frog-chase.js';
 import { createPillars } from './pillars.js';
 
 const GRAVITY = 1380;
@@ -54,7 +55,7 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false,paired=false,shifting=false,gardenRacks=false,layoutSeed,onImpact}={}) {
+export function createPhysics({observe=false,polish=false,paired=false,shifting=false,gardenRacks=false,frogTrial=false,layoutSeed,onImpact}={}) {
   const tracking=observe||polish;
   // Optional diagnostics tap, below sound cooldowns. A single 120 Hz tick
   // can contain several different contacts; the frame-end velocity is not
@@ -67,7 +68,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
-  const pillars=shifting&&polish&&!paired?createPillars(layoutSeed,gardenRacks):null;
+  const pillars=frogTrial?makeFrogChase():shifting&&polish&&!paired?createPillars(layoutSeed,gardenRacks):null;
   if(pillars)state.pillars=pillars.state;
   let heldTime;
   function cancelHold(){heldTime=0;state.magnetReady=false;}

@@ -78,7 +78,7 @@ async function shiftPlate(){
 async function tableArt(shifting){
   if(!shifting)return {images:Object.fromEntries(await Promise.all(layers.map(id=>loadAsset(id))))};
   const images=Object.fromEntries(await Promise.all([
-    shiftPlate(), loadAsset('garden-core'),
+    shiftPlate(), loadAsset('garden-core'), loadAsset('frog'),
   ]));
   const plate=images['rainforest'];
   document.body?.style.setProperty('--table-photo','url("'+(plate.currentSrc||plate.src)+'")');

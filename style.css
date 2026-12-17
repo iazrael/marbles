@@ -171,3 +171,9 @@ body[data-shifting-pillars]:not([data-classic-table]){
 [data-botanical-props] #content button{border-radius:16px 9px 18px 10px}
 [data-botanical-props] .result{border-color:#738c5766}
 [data-botanical-props] #buildMode[data-preview]{color:#c0dba1}
+
+/* Small, quiet pads preview the only three landing spots. The frog itself
+   carries its own painted pad; no route overlay or aiming guide. */
+.garden .frog-pad{width:7%;aspect-ratio:1;height:auto;border:1px solid #839e6e65;border-radius:50%;background:radial-gradient(ellipse at 42% 37%,#426c4c8c,#233e2c65 72%,transparent 74%);box-shadow:inset 0 0 4px #c3dd8d36}
+.garden .frog-pad.landing{border-color:#dfedaed9;box-shadow:0 0 0 3px #b3ce7860,0 0 9px #d0e98c80}
+.garden .frog{z-index:2}

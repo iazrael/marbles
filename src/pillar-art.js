@@ -4,6 +4,8 @@ import { createCup } from './spring-cup.js';
 import { createPollen } from './pollen.js';
 import { HEART, SOCKETS, R, W } from './contract.js';
 
+import { FROG_PERCHES } from './frog-chase.js';
+
 export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','borrow-mushroom-motion'];
 const fallFraction=30/48; // 250 ms of the existing 400 ms rack transition.
 
@@ -39,6 +41,9 @@ export function createGarden(field,Y,images){
   const cup=createCup(part,sprite,Y);
   const pollen=createPollen(part,sprite);
   const openingLeaf=part('opening-leaf');
+  const frog=part('frog');
+  const pads=FROG_PERCHES.map(()=>part('frog-pad'));
+  frog.hidden=true;for(const pad of pads)pad.hidden=true;
   let leafStarted=-100,leafCaught=-100,leafReady=false;
   const brokenAt=Array(5).fill(-100), tappedAt=Array(5).fill(-100);
   let previous=0;
@@ -68,7 +73,7 @@ export function createGarden(field,Y,images){
     if(el.hidden)el.hidden=false;
     const y=Y(p.y)+offsetY, changed=el.dataset.sheet!==sheet;
     if(el.dataset.art!==name)el.dataset.art=name;
-    const n=sheet==='garden-core'?2:(sheet==='heart-bloom'||sheet==='vine')?1:4;
+    const n=sheet==='garden-core'?2:(sheet==='heart-bloom'||sheet==='vine'||sheet==='frog')?1:4;
     if(changed){
       el.dataset.sheet=sheet;
       el.style.backgroundImage='url("'+images[sheet].src+'")';
@@ -107,6 +112,7 @@ export function createGarden(field,Y,images){
     if(!f.pillars){layer.hidden=true;return;}
     if(layer.hidden)layer.hidden=false;
     const {posts,motion}=f.pillars;
+    const chase=f.frog;
     const {heartOpen,reducedMotion,lit,time}=f;
     const ball=f.drill?.result?.success?{...f.ball,mode:'drained'}:f.ball;
     for(const e of events){
@@ -123,7 +129,7 @@ export function createGarden(field,Y,images){
       openingLeaf.style.opacity=String(f.openingLeaf ? .64 : fadeLeaf);
       sprite(openingLeaf,'vine',0,SOCKETS.vine,226*Math.max(.66,span),height,ball,12*(1-span));
     }else if(!openingLeaf.hidden)openingLeaf.hidden=true;
-    const wave=heartOpen>0||motion&&motion.progress<fallFraction;
+    const wave=chase?.splash>0||heartOpen>0||motion&&motion.progress<fallFraction;
     const ripple=reducedMotion?4:Math.floor(time*16/1.1)%16;
     sprite(water,wave?'lotus-pool-wave':'heart-bloom',wave?ripple:0,HEART,192,height,ball);
     const arrivals=pollen.draw(f,height,events);
@@ -134,7 +140,7 @@ export function createGarden(field,Y,images){
       const age=Math.max(0,time-Math.max(...arrivals));
       open=Math.min(open,age/(age+HEART.opening*(1-open)));
     }
-    const target=lotusFrame(open,motion,reducedMotion);
+    const target=lotusFrame(chase?.splash>0?1:open,motion,reducedMotion);
     if(target)sprite(lotus,...target,HEART,240,height,ball);
     else if(!lotus.hidden)lotus.hidden=true;
 
@@ -152,7 +158,7 @@ export function createGarden(field,Y,images){
     // On additions, old slots are already live and may be struck again
     // even while the previous lotus is dropping its petals.
     for(let i=0;i<flowers.length;i++){
-      const p=posts[i],el=flowers[i],bit=1<<i;
+      const p=chase?null:posts[i],el=flowers[i],bit=1<<i;
       if(!p){if(!el.hidden)el.hidden=true;continue;}
       if(!f.drill&&(lit&~previous&bit)){brokenAt[i]=time;tappedAt[i]=-100;}
       const ageSinceBreak=time-Math.max(brokenAt[i],arrivals[i]);
@@ -164,6 +170,18 @@ export function createGarden(field,Y,images){
       if(el.dataset.calyx!==(resting?'true':'false'))el.dataset.calyx=String(resting);
       sprite(el,'garden-flower',index,p,192*p.r/53*(resting?1.07:1),height,ball,motion*4);
     }
+    if(chase){
+      const target=FROG_PERCHES[chase.index],from=chase.from??target;
+      for(let i=0;i<pads.length;i++){
+        const pad=pads[i],pt=FROG_PERCHES[i];
+        pad.hidden=false;pad.style.left=(100*pt.x/W)+'%';pad.style.top=(100*Y(pt.y)/height)+'%';
+        pad.classList.toggle('landing',i===chase.index&&chase.hop<1);
+      }
+      const q=reducedMotion?1:chase.hop;
+      if(chase.splash>.56)frog.hidden=true;
+      else sprite(frog,'frog',0,{x:from.x+(target.x-from.x)*q,y:from.y+(target.y-from.y)*q},(target.r+22)*2,height,ball,-110*Math.sin(q*Math.PI));
+      frog.style.opacity=chase.posts.length?'1':q===1?'.65':'1';
+    }else{frog.hidden=true;for(const pad of pads)pad.hidden=true;}
     cup.draw(f,height,events);
     previous=lit;
   }

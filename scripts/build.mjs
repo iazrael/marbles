@@ -31,15 +31,16 @@ function shell(page, base, label, script) {
 const shifting = html
   .replace('<body>', '<body data-shifting-pillars>')
   .replaceAll('雨后温室','雨林石潭')
-  .replace('三颗银球，三盏花灯。在雨后的温室里种下会改变球路的机关。','三颗琥珀珠，击破花苞，打中白荷。借助雨林里的花、菇和藤改变球路。')
-  .replace('点亮三盏花灯', '击破花苞 0 / 3')
-  .replace('温室弹珠台，左侧琥珀坡道，顶部三盏花灯', '雨林弹珠台，左侧树根坡道，击破所有花苞后可击中白荷');
+  .replace('三颗银球，三盏花灯。在雨后的温室里种下会改变球路的机关。','撞中青蛙，它会跳到另一片叶子。追上三次，池塘开花。')
+  .replace('点亮三盏花灯', '追蛙 0 / 3')
+  .replace('温室弹珠台，左侧琥珀坡道，顶部三盏花灯', '追蛙弹珠台：目标只在青蛙停住时碰撞');
 // Fetch the module graph in parallel with the table rather than waiting for
 // boot → main → physics → render → garden in series. Archives keep their shell.
 const modules=(await readdir(new URL('src/', root))).filter(name=>name.endsWith('.js')&&name!=='two-leaf-art.js').sort();
 const hints=[
   ...modules.map(name=>`<link rel="modulepreload" href="./${runtime}src/${name}">`),
   `<link rel="preload" href="./${runtime}assets/garden-core.webp" as="image">`,
+  `<link rel="preload" href="./${runtime}assets/frog.webp" as="image">`,
 ].join('\n');
 // Picture selects just one plate. Reuse currentSrc for the surrounding glass.
 const picture=`<picture hidden>

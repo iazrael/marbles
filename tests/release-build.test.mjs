@@ -28,7 +28,7 @@ test('production ships shifting pillars by default and keeps the prior editions 
   const preview=await read('dist-split/index.html'), dual=await read('dist/double-ball/index.html');
   assert.ok(entry.includes('data-build="'+sha+'">v'+version));
   assert.match(entry,/<body data-shifting-pillars>/);
-  assert.ok(entry.includes('击破所有花苞后可击中白荷'));
+  assert.ok(entry.includes('目标只在青蛙停住时碰撞'));
   assert.ok(!legacy.includes('白荷')&&!dual.includes('白荷'));
   assert.ok(entry.includes('./'+path+'/assets/rainforest.webp'));
   assert.ok(entry.includes('./'+path+'/assets/rainforest.avif'));
@@ -41,7 +41,7 @@ test('production ships shifting pillars by default and keeps the prior editions 
     assert.match(page,/雨后温室/);
   }
   assert.ok(entry.includes('rel="modulepreload" href="./'+path+'/src/render.js"'));
-  const bootSprites=['rainforest.avif','garden-core.webp'];
+  const bootSprites=['rainforest.avif','garden-core.webp','frog.webp'];
   const bootBytes=await Promise.all(bootSprites.map(async name=>{
     assert.ok(entry.includes('./'+path+'/assets/'+name));
     return (await readFile(join(dir,'dist',path,'assets',name))).length;
