@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPhysics } from '../src/physics.js';
-import { SOCKETS,STEP,W } from '../src/contract.js';
+import { SOCKETS,STEP } from '../src/contract.js';
 import { createGarden,gardenArt } from '../src/pillar-art.js';
 
 test('mushroom rests for the actual physics exclusion window, including vine rescue and park',()=>{
@@ -33,17 +33,13 @@ test('red mushroom follows real high and cradle events and leaves a cutout for t
   })}};
   const garden=createGarden(field,y=>2*y,Object.fromEntries(gardenArt.map(k=>[k,{src:k}])));
   const cup=field.layer.children.find(el=>el.className==='spring-cup');
-  const stem=field.layer.children.find(el=>el.className==='spring-stem');
-  const root=field.layer.children.find(el=>el.className==='spring-root');
-  const f={time:1,modules:[],ball:{...SOCKETS.magnet,mode:'free'},lit:0,heartOpen:0,pillars:{posts:[]},flowerRest:0};
+  const f={time:1,modules:[],ball:{...SOCKETS.magnet,mode:'ready'},lit:0,heartOpen:0,pillars:{posts:[]},flowerRest:0};
   const draw=(events=[])=>{garden.draw(f,2896,events);return Number(cup.dataset.frame);};
   draw();
-  assert.ok(cup.hidden&&root.hidden);
+  assert.ok(cup.hidden);
   f.modules=['magnet'];
   assert.equal(draw(),0);
   assert.equal(cup.dataset.sheet,'borrow-mushroom-motion');
-  assert.equal(root.dataset.sheet,'borrow-mushroom-motion');
-  assert.equal(root.dataset.frame,'15');
   assert.match(cup.style.maskImage,/50% 50%/);
   f.magnetReady=true;
   assert.equal(draw(),1);
@@ -51,15 +47,18 @@ test('red mushroom follows real high and cradle events and leaves a cutout for t
   assert.equal(draw(),1,'armed low-send silhouette also appears with reduced motion');
   f.reducedMotion=false;
   f.magnetReady=false;
-  const restingHeight=parseFloat(stem.style.height);
-  assert.ok(Math.abs(parseFloat(stem.style.width)*W/100-30)<.001,'use a chunky 30px stipe');
-  assert.ok(restingHeight*2896/100<=18.001,'root anchor keeps the bridge short at rest');
-  f.ball.y-=62;
+  const height=()=>parseFloat(cup.style.height);
+  const sole=()=>parseFloat(cup.style.top)+height()*53/208;
+  const restingHeight=height(),restingSole=sole();
+  f.ball.mode='free';
+  f.ball.y-=45;
   draw();
-  assert.ok(parseFloat(stem.style.height)>restingHeight,'stipe stretches to connect moving cap and rooted base');
-  f.ball.y+=124;
+  assert.ok(height()>restingHeight,'the cap rises to meet the projected rim');
+  assert.ok(Math.abs(sole()-restingSole)<1e-8,'approach never moves the foot');
+  f.ball.y+=90;
   draw();
-  assert.ok(parseFloat(cup.style.top)>parseFloat(root.style.top));
+  assert.ok(height()<restingHeight);
+  assert.ok(Math.abs(sole()-restingSole)<1e-8,'approach never moves the foot');
   assert.ok(cup.style.maskImage);
   for(const cradle of [false,true]){
     f.time+=1;f.flowerRest=2.65;
@@ -77,6 +76,6 @@ test('red mushroom follows real high and cradle events and leaves a cutout for t
   assert.equal(draw([{type:'magnet',cradle:true,...f.ball}]),12);
   f.ball.mode='ready';f.flowerRest=0;
   assert.equal(draw(),0);
-  assert.equal(cup.style.top,root.style.top);
-  f.modules=[];draw();assert.ok(cup.hidden&&root.hidden);
+  assert.ok(Math.abs(sole()-restingSole)<1e-8);
+  f.modules=[];draw();assert.ok(cup.hidden);
 });

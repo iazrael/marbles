@@ -87,7 +87,12 @@ async function tableArt(shifting){
     if(images[id])return;
     if(!pending.has(id)){
       const first=id==='garden-flower'||id==='lotus-rise'||id==='pollen-dust';
-      const task=loadAsset(id,first?'high':'low').then(([,image])=>{images[id]=image;}).finally(()=>pending.delete(id));
+      const task=loadAsset(id,first?'high':'low').then(async ([,image])=>{
+        // The larger C sheet is lazy; complete its decode before committing
+        // the selected module so a fast launch never sees an empty fairway.
+        if(id==='borrow-mushroom-motion'&&image.decode)await image.decode();
+        images[id]=image;
+      }).finally(()=>pending.delete(id));
       pending.set(id,task);
     }
     return pending.get(id);
@@ -97,7 +102,7 @@ async function tableArt(shifting){
     if(id==='heart-bloom')continue; // static pond is in garden-core
     warm(id)?.catch(()=>{}); // Cosmetic layers degrade to the underlying art.
   }
-  return {images,prepare:id=>id==='magnet'?Promise.all([warm(moduleArt[id]),warm('borrow-mushroom-stem')]):warm(moduleArt[id])};
+  return {images,prepare:id=>warm(moduleArt[id])};
 }
 
 // Prebaked radial lights avoid expensive shadowBlur/backdrop filters.

@@ -3,15 +3,15 @@ import { SOCKETS, R } from './contract.js';
 const seat=SOCKETS.magnet;
 const reach=seat.r+R/2;
 const art='borrow-mushroom-motion';
+const cell=208;
+const foot=53; // Sole at y157 on a 208px cell, 53px below the center.
 // Contact, squash, release, overshoot, settle. Only a real cradle event
 // gets the long low stroke; an ordinary shot can also miss the ramp.
 const spring=[2,3,4,5,5,6,7,7,14,13];
 const cradle=[8,8,9,10,10,10,11,11,7,13];
 
 export function createCup(part,sprite,Y){
-  const stem=part('spring-stem'),root=part('spring-root'),cup=part('spring-cup');
-  const jointX=14; // x118 in a 208px cell, relative to its center
-  const mount={x:seat.x+jointX,y:seat.y};
+  const cup=part('spring-cup');
   let strike=null,planted=-1;
   function reset(){strike=null;planted=-1;}
 
@@ -28,7 +28,7 @@ export function createCup(part,sprite,Y){
 
   function draw(f,height,events){
     if(!f.modules?.includes('magnet')){
-      if(!cup.hidden)stem.hidden=root.hidden=cup.hidden=true;
+      if(!cup.hidden)cup.hidden=true;
       reset();
       return;
     }
@@ -41,26 +41,28 @@ export function createCup(part,sprite,Y){
     const age=strike?time-strike.time:Infinity;
     const frames=strike?.low?cradle:spring;
     const step=Math.floor(age/.03);
-    let index=magnetReady?1:0,offset=0;
+    let index=magnetReady?1:0,offset=0,rim=0;
     if(!reducedMotion&&step<frames.length){
       index=frames[step];
       offset=strike.bend*Math.max(0,1-age/.14);
+      rim=.07*Math.max(0,1-age/.06);
     }else if(flowerRest>0){
       index=reducedMotion||flowerRest>.28?12:flowerRest>.13?13:14;
-    }else if(ball.mode==='free'&&!reducedMotion)offset=bend(ball);
+    }else if(ball.mode==='free'&&!reducedMotion){
+      offset=bend(ball);
+      const distance=Math.hypot(ball.x-seat.x,ball.y-seat.y);
+      rim=.07*Math.max(0,Math.min(1,(1.7*reach-distance)/(.7*reach)));
+    }
 
     // Use game time (not CSS animation time) for pause and hidden tabs.
     const grow=reducedMotion?1:1-Math.max(0,1-(time-planted)/.32)**3;
-    // Only the caps move to the projected rim. A separate piece of painted
-    // stipe bridges the moving cap joint to the fixed root, behind both.
+    // Raster poses keep the rounded foot and cap together. Adapt the whole
+    // sprite to the projected rim around that planted sole, not its center.
     const scale=.4+.6*grow;
-    const shoulder=31*scale+offset,foot=37; // y135 and y141 in the atlas
-    mount.x=seat.x+jointX*(scale+1)/2;
-    sprite(stem,'borrow-mushroom-stem',0,mount,30*scale,height,ball,
-      (shoulder+foot)/2,Math.abs(shoulder-foot)+12*scale);
-    stem.style.opacity=String(grow);
-    sprite(root,art,15,seat,208,height,ball);
-    sprite(cup,art,index,seat,208*scale,height,ball,offset);
+    // Lift the dome a couple of screen pixels at contact so the angled
+    // painted edge meets the physical sphere before the squash pulls back.
+    const vertical=scale*(1-Math.max(-.28,Math.min(.28,offset/113))+rim);
+    sprite(cup,art,index,seat,cell*scale,height,ball,foot*(1-vertical),cell*vertical);
     cup.style.opacity=String(grow);
   }
   return {draw,reset};

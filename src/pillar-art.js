@@ -4,7 +4,7 @@ import { createCup } from './spring-cup.js';
 import { createPollen } from './pollen.js';
 import { HEART, SOCKETS, R, W } from './contract.js';
 
-export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','borrow-mushroom-motion','borrow-mushroom-stem'];
+export const gardenArt=['heart-bloom','lotus-pool-wave','lotus-rise','lotus-fall','garden-flower','borrow-mushroom-motion'];
 const fallFraction=30/48; // 250 ms of the existing 400 ms rack transition.
 
 export function lotusFrame(open,motion,reduced){
@@ -68,7 +68,7 @@ export function createGarden(field,Y,images){
     if(el.hidden)el.hidden=false;
     const y=Y(p.y)+offsetY, changed=el.dataset.sheet!==sheet;
     if(el.dataset.art!==name)el.dataset.art=name;
-    const n=sheet==='garden-core'?2:(sheet==='heart-bloom'||sheet==='vine'||sheet==='borrow-mushroom-stem')?1:4;
+    const n=sheet==='garden-core'?2:(sheet==='heart-bloom'||sheet==='vine')?1:4;
     if(changed){
       el.dataset.sheet=sheet;
       el.style.backgroundImage='url("'+images[sheet].src+'")';
@@ -85,7 +85,7 @@ export function createGarden(field,Y,images){
     if(layout.x!==p.x){layout.x=p.x;el.style.left=(100*p.x/W)+'%';}
     if(layout.y!==y||layout.height!==height){layout.y=y;layout.height=height;el.style.top=(100*y/height)+'%';}
     if(layout.size!==size){layout.size=size;el.style.width=(100*size/W)+'%';}
-    if(name==='borrow-mushroom-stem'&&(layout.sizeY!==sizeY||layout.stemHeight!==height)){
+    if(name==='borrow-mushroom-motion'&&(layout.sizeY!==sizeY||layout.stemHeight!==height)){
       layout.sizeY=sizeY;layout.stemHeight=height;el.style.height=(100*sizeY/height)+'%';
     }
     // Only near the ball: the aperture includes the original silver bevel.
