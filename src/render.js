@@ -97,7 +97,7 @@ async function tableArt(shifting){
     if(id==='heart-bloom')continue; // static pond is in garden-core
     warm(id)?.catch(()=>{}); // Cosmetic layers degrade to the underlying art.
   }
-  return {images,prepare:id=>warm(moduleArt[id])};
+  return {images,prepare:id=>id==='magnet'?Promise.all([warm(moduleArt[id]),warm('borrow-mushroom-stem')]):warm(moduleArt[id])};
 }
 
 // Prebaked radial lights avoid expensive shadowBlur/backdrop filters.

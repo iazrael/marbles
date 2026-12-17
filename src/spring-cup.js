@@ -9,7 +9,8 @@ const spring=[2,3,4,5,5,6,7,7,14,13];
 const cradle=[8,8,9,10,10,10,11,11,7,13];
 
 export function createCup(part,sprite,Y){
-  const root=part('spring-root'),cup=part('spring-cup');
+  const stem=part('spring-stem'),root=part('spring-root'),cup=part('spring-cup');
+  const mount={x:seat.x+61,y:seat.y}; // 165px hinge in a 208px cell
   let strike=null,planted=-1;
   function reset(){strike=null;planted=-1;}
 
@@ -26,7 +27,7 @@ export function createCup(part,sprite,Y){
 
   function draw(f,height,events){
     if(!f.modules?.includes('magnet')){
-      if(!cup.hidden)root.hidden=cup.hidden=true;
+      if(!cup.hidden)stem.hidden=root.hidden=cup.hidden=true;
       reset();
       return;
     }
@@ -49,8 +50,16 @@ export function createCup(part,sprite,Y){
 
     // Use game time (not CSS animation time) for pause and hidden tabs.
     const grow=reducedMotion?1:1-Math.max(0,1-(time-planted)/.32)**3;
+    // Only the caps move to the projected rim. A separate piece of painted
+    // stipe bridges the moving cap joint to the fixed root, behind both.
+    const scale=.4+.6*grow;
+    const shoulder=38*scale+offset,foot=52; // y142 and y156 in the atlas
+    mount.x=seat.x+61*(scale+1)/2;
+    sprite(stem,'borrow-mushroom-stem',0,mount,20*scale,height,ball,
+      (shoulder+foot)/2,Math.abs(shoulder-foot)+12*scale);
+    stem.style.opacity=String(grow);
     sprite(root,art,15,seat,208,height,ball);
-    sprite(cup,art,index,seat,208*(.4+.6*grow),height,ball,offset);
+    sprite(cup,art,index,seat,208*scale,height,ball,offset);
     cup.style.opacity=String(grow);
   }
   return {draw,reset};

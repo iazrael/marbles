@@ -33,6 +33,7 @@ test('apricot mushroom follows real high and cradle events and leaves a cutout f
   })}};
   const garden=createGarden(field,y=>2*y,Object.fromEntries(gardenArt.map(k=>[k,{src:k}])));
   const cup=field.layer.children.find(el=>el.className==='spring-cup');
+  const stem=field.layer.children.find(el=>el.className==='spring-stem');
   const root=field.layer.children.find(el=>el.className==='spring-root');
   const f={time:1,modules:[],ball:{...SOCKETS.magnet,mode:'free'},lit:0,heartOpen:0,pillars:{posts:[]},flowerRest:0};
   const draw=(events=[])=>{garden.draw(f,2896,events);return Number(cup.dataset.frame);};
@@ -50,7 +51,11 @@ test('apricot mushroom follows real high and cradle events and leaves a cutout f
   assert.equal(draw(),1,'armed low-send silhouette also appears with reduced motion');
   f.reducedMotion=false;
   f.magnetReady=false;
-  f.ball.y+=62;
+  const restingHeight=parseFloat(stem.style.height);
+  f.ball.y-=62;
+  draw();
+  assert.ok(parseFloat(stem.style.height)>restingHeight,'stipe stretches to connect moving cap and rooted base');
+  f.ball.y+=124;
   draw();
   assert.ok(parseFloat(cup.style.top)>parseFloat(root.style.top));
   assert.ok(cup.style.maskImage);
