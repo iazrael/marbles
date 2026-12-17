@@ -29,11 +29,11 @@ function shell(page, base, label, script) {
 }
 
 const shifting = html
-  .replace('<body>', '<body data-shifting-pillars>')
-  .replaceAll('雨后温室','雨林石潭')
-  .replace('三颗银球，三盏花灯。在雨后的温室里种下会改变球路的机关。','三颗琥珀珠，击破花苞，打中白荷。借助雨林里的花、菇和藤改变球路。')
-  .replace('点亮三盏花灯', '击破花苞 0 / 3')
-  .replace('温室弹珠台，左侧琥珀坡道，顶部三盏花灯', '雨林弹珠台，左侧树根坡道，击破所有花苞后可击中白荷');
+  .replace('<body>', '<body data-shifting-pillars data-trial-b>')
+  .replaceAll('雨后温室','见好就收')
+  .replace('三颗银球，三盏花灯。在雨后的温室里种下会改变球路的机关。','击花攒分，弹珠入池收分；掉球会丢失未收的分。')
+  .replace('点亮三盏花灯', '先击花攒分，再入池收分')
+  .replace('温室弹珠台，左侧琥珀坡道，顶部三盏花灯', '雨林弹珠台，左侧树根坡道，击花攒分，弹珠入池收分');
 // Fetch the module graph in parallel with the table rather than waiting for
 // boot → main → physics → render → garden in series. Archives keep their shell.
 const modules=(await readdir(new URL('src/', root))).filter(name=>name.endsWith('.js')&&name!=='two-leaf-art.js').sort();
@@ -49,7 +49,7 @@ const picture=`<picture hidden>
 await writeFile(new URL('index.html', out),
   shell(shifting, './'+runtime, version, './src/boot.js')
     .replace(/<link rel="preload" [^>]+conservatory\.webp" as="image">/, hints)
-    .replace('<body data-shifting-pillars>', '<body data-shifting-pillars>\n'+picture));
+    .replace('<body data-shifting-pillars data-trial-b>', '<body data-shifting-pillars data-trial-b>\n'+picture));
 await writeFile(new URL('three-ball/index.html', out),
   shell(html, '../'+runtime, '1.3.0', './src/boot.js'));
 await writeFile(new URL('double-ball/index.html', out),

@@ -27,14 +27,14 @@ test('production ships shifting pillars by default and keeps the prior editions 
   const entry=await read('dist/index.html'), legacy=await read('dist/three-ball/index.html');
   const preview=await read('dist-split/index.html'), dual=await read('dist/double-ball/index.html');
   assert.ok(entry.includes('data-build="'+sha+'">v'+version));
-  assert.match(entry,/<body data-shifting-pillars>/);
-  assert.ok(entry.includes('击破所有花苞后可击中白荷'));
+  assert.match(entry,/<body data-shifting-pillars data-trial-b>/);
+  assert.ok(entry.includes('击花攒分，弹珠入池收分'));
   assert.ok(!legacy.includes('白荷')&&!dual.includes('白荷'));
   assert.ok(entry.includes('./'+path+'/assets/rainforest.webp'));
   assert.ok(entry.includes('./'+path+'/assets/rainforest.avif'));
   assert.ok(!entry.includes('/assets/conservatory.webp'));
   assert.ok(!entry.includes('/assets/chrome.webp'));
-  assert.match(entry,/雨林石潭/);
+  assert.match(entry,/见好就收/);
   assert.doesNotMatch(entry,/温室|银球/);
   for(const page of [legacy,dual]){
     assert.doesNotMatch(page,/雨林石潭|rainforest/);

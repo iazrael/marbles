@@ -326,7 +326,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     const startX=ball.x,startY=ball.y;
     ball.x+=ball.vx*dt; ball.y+=ball.vy*dt;
     if(direct>=0&&ball.vy>=0)direct=-1;
-    if(heartArmed){
+    if(heartArmed||(input.cashout&&aperture)){
       crossHeart(startX,startY,input.returnRail);
       if(ball.mode==='return')return;
     }

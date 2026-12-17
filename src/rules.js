@@ -23,13 +23,15 @@ export function lampCount(s) {
 export function lampMask(s) { return (1<<lampCount(s))-1; }
 
 export function canHitHeart(s) {
+  if(s.cashout)return s.phase==='playing'&&s.pot>0;
   return s.polish===true && s.phase==='playing' && s.lit===lampMask(s) && s.opening===0;
 }
 
-export function newRun({polish=false,shifting=false}={}) {
+export function newRun({polish=false,shifting=false,cashout=false}={}) {
   return {
     ...(polish&&shifting?{shifting:true}:{}),
     ...(polish?{polish:true,opening:0,seed:null,canPrime:false,receiving:null}:{}),
+    ...(cashout?{cashout:true,pot:0,petals:0,cashResult:null,recovered:false}:{}),
     phase: 'ready', score: 0, number: 1, modules: [], shield: false,
     lit: 0, bestLit: 0, charged: false, blooms: 0, streak: 0, bestStreak: 0,
     chainTime: 0, bloomTime: 0, saver: true, protection: 0, rampCount: 0, discharges: 0,
@@ -118,6 +120,25 @@ export function applyHit(s, e, posts) {
     // This replaces launch protection for the current ball, not the paid vine.
     s.saver=false;s.protection=0;s.exitingLauncher=false;
     return out;
+  }
+  if(s.cashout){
+    if(e.type==='drain'){
+      const lost=s.pot;s.pot=0;s.petals=0;s.lit=0;s.cashResult=lost?{lost}:null;
+      if(!s.recovered){
+        s.recovered=true;s.saver=false;s.saved=true;s.phase='ready';s.protection=0;
+        return [{type:'save',x:DRAIN.x,y:DRAIN.y}];
+      }
+    }
+    if(e.type==='heart'&&s.pot){
+      const points=s.pot;s.score+=points;s.pot=0;s.petals=0;s.lit=0;s.blooms++;s.cashResult={points};
+      return [{type:'bloom',x:HEART.x,y:HEART.y,points,heart:true}];
+    }
+    if(e.type==='bumper'){
+      s.petals=Math.min(12,s.petals+1);
+      s.pot+=s.petals*250;s.lit|=(1<<e.i);s.cashResult=null;
+      return s.petals===1?[{type:'open',x:HEART.x,y:HEART.y}]:out;
+    }
+    if(e.type==='ramp'||e.type==='coil'||e.type==='magnet')return out;
   }
   if (e.type==='drain') { drain(s,out); return out; }
   if (e.type==='heart' && canHitHeart(s)) {
