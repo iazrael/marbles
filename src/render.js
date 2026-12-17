@@ -520,7 +520,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
         continue;
       }
       if(!Number.isFinite(x+y))continue;
-      const hue=type==='coil'||type==='ramp'||type==='discharge'?color.ice:
+      const hue=type==='coil'||type==='ramp'||type==='discharge'||type==='tide'?color.ice:
         type==='magnet'?color.lavender:type==='vine'||type==='grow'?color.jade:color.gold;
       const minor=type==='wall'||type==='flipper';
       const energy=minor?(e.strength??1):1;
