@@ -52,7 +52,7 @@ test('production ships shifting pillars by default and keeps the prior editions 
   assert.ok(dual.includes('data-build="'+sha+'">v1.4.0'));
   assert.ok(dual.includes('src="../'+path+'/prototype/boot.js"'));
   assert.ok(!dual.includes('data-shifting-pillars'));
-  assert.ok(!entry.includes('试玩'));
+  assert.ok(entry.includes('试玩 A · 雨潮变场'));
   assert.ok(legacy.includes('data-build="'+sha+'">v1.3.0'));
   assert.ok(legacy.includes('src="../'+path+'/src/boot.js"'));
   assert.ok(!legacy.includes('data-shifting-pillars'));

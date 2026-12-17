@@ -1,3 +1,4 @@
+import {TIDE} from './tide-trial.js';
 import { renderDensity } from './presentation.js';
 import { createGarden, gardenArt } from './pillar-art.js';
 import { iris, teaching } from './iris.js';
@@ -645,6 +646,28 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     garden?.draw(f,H+extra,events);
     twoLeaf?.draw(f,H+extra,events);
     if(polish)teaching(c,Y,light,f.hint,f.pillars?.posts);
+    if(f.tide) {
+      const {amount,open,used,age}=f.tide,t=f.time;
+      if((amount&&!used)||age<.55){
+        const strength=used?Math.max(0,1-age/.55):amount;
+        const level=TIDE.y+(open?0:18*(1-amount));
+        const y=Y(level),mid=(TIDE.left+TIDE.right)/2,r=(TIDE.right-TIDE.left)/2;
+        c.save();c.globalAlpha=strength;
+        light('#86ffda',mid,y-10,138,64,.28);
+        const wash=c.createLinearGradient(0,y-13,0,y+47);
+        wash.addColorStop(0,'#c3f9dd');wash.addColorStop(.22,'#63cbac');wash.addColorStop(.74,'#225b50');wash.addColorStop(1,'#123b3300');
+        c.fillStyle=wash;c.beginPath();
+        c.moveTo(mid-r,y);c.quadraticCurveTo(mid,y-19,mid+r,y);
+        c.quadraticCurveTo(mid+r-22,y+51,mid,y+53);
+        c.quadraticCurveTo(mid-r+18,y+50,mid-r,y);c.fill();
+        for(let j=0;j<4;j++){
+          const dy=j*9+(used?age*40:0), shimmer=f.reducedMotion?0:Math.sin(t*5+j)*4;
+          c.beginPath();c.moveTo(mid-r+10+j*8,y+dy);c.quadraticCurveTo(mid+shimmer,y+dy-15,mid+r-10-j*8,y+dy);
+          c.strokeStyle=j===0?'#efffde':'#b4f6cf8a';c.lineWidth=j===0?4.1:1.5;c.stroke();
+        }
+        c.restore();
+      }
+    }
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);
     for(let i=0;i<2;i++){

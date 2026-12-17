@@ -1,3 +1,4 @@
+import {tidePhase} from './tide-trial.js';
 import { createTwoLeaf } from './two-leaf.js';
 import { HEART, STEP } from './contract.js';
 import { PARTS, POLISHED_PARTS, canHitHeart, lampCount, lampMask, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
@@ -13,14 +14,14 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'), table=$('table'), canvas=$('field'), sheet=$('sheet'), veil=$('veil'), content=$('content');
 const launch=$('launch'), feedback=$('feedback'), pause=$('pause'), keys=new Map();
 const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const stored=(key,fallback)=>{try{return localStorage.getItem('wild.pinball.'+key)??fallback;}catch{return fallback;}};
-function write(key,v){try{localStorage.setItem('wild.pinball.'+key,String(v));}catch{/* Private storage disabled. */}}
+const stored=(key,fallback)=>{try{return localStorage.getItem('wild.pinball.trial-a.'+key)??fallback;}catch{return fallback;}};
+function write(key,v){try{localStorage.setItem('wild.pinball.trial-a.'+key,String(v));}catch{/* Private storage disabled. */}}
 const digits=n=>String(Math.trunc(n)).padStart(6,'0').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=value; };
 const params=new URLSearchParams(location.search);
 const polish=params.get('classic')!=='1';
 const shifting=polish&&document.body.hasAttribute('data-shifting-pillars');
-const venue=shifting?'雨林石潭':'雨后温室';
+const venue=shifting?'雨潮变场':'雨后温室';
 const victory=shifting?'白荷盛放':'温室盛放';
 const leafPreview=shifting&&params.get('leaves')==='1';
 stage.toggleAttribute('data-botanical-props',shifting);
@@ -34,7 +35,7 @@ let oneHand=stored('oneHand','0')==='1';
 const audio=createSound(stored('muted','0')==='1',shifting);
 
 const buildMode=$('buildMode');
-buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
+buildMode.textContent=(shifting?'雨潮':polish?'机心':'经典')+(aim?(observe?'·教+录':'·教学'):observe?'·记录':'');
 buildMode.title=(shifting?'雨林白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+(shifting?' · 对局记录仅存本机':' · 记录'+(observe?'开':'关'));
 buildMode.toggleAttribute('data-preview',aim||observe||leafPreview);
 if(leafPreview)buildMode.textContent='双叶试';
@@ -68,6 +69,7 @@ const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
 let meter=newMeter(), guide=newGuide(), hint=null;
 let run=newRun({polish,shifting}), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
+let tideTime=0,tideUsed=-1,tideHit=-10;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
 let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
 const held={left:false,right:false};
@@ -296,7 +298,7 @@ function reset(){
   if(phase()==='paused')journal?.save(trace,'restarted');
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
-  run=newRun({polish,shifting});p=newPhysics();activeTime=0;time=0;banked=0;
+  run=newRun({polish,shifting});p=newPhysics();activeTime=0;tideTime=0;tideUsed=-1;tideHit=-10;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
@@ -456,7 +458,7 @@ function hud(){
   if(phase==='playing'){
     const protect=run.protection>0||run.exitingLauncher&&run.saver;
     put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:venue);
-    const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
+    const next=tidePhase(tideTime).open&&tideUsed!==tidePhase(tideTime).cycle?'潮桥已浮起 · 按住一侧可选回球方向':oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
     put('coach',heart||run.receiving||run.seed||p.state.magnetReady||p.state.ball.mode==='return'?''
       :polish&&run.bloomTime?(shifting?'命中白荷':'金心命中 · 温室盛放')
@@ -470,9 +472,10 @@ function hud(){
   if(feedbackUntil&&time>feedbackUntil)silence();
 }
 function step(){
+  const tide=tidePhase(tideTime);
   const input={left:held.left||impulse.left>0,right:held.right||impulse.right>0,
     power,lit:run.lit,modules:run.modules,shield:run.shield&&!run.saver,heart:canHitHeart(run),
-    returnRail:polish&&run.blooms===0};
+    returnRail:polish&&run.blooms===0,tideOpen:shifting&&tide.open&&tideUsed!==tide.cycle};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
   trace?.begin(input,drill?.state??p.state);
@@ -484,7 +487,10 @@ function step(){
     }
     return;
   }
+  if(shifting&&run.phase==='playing')tideTime+=STEP;
   const contacts=p.step(STEP,input);
+  const burst=contacts.find(e=>e.type==='tide');
+  if(burst){tideUsed=tide.cycle;tideHit=time;post(burst);trace?.event(burst,run,[]);}
   trace?.rack(p.state.pillars);
   if(trace&&run.phase==='playing'&&trace.ticks%1200===0)checkpoint();
   tick(run,STEP,p.state.ball.mode);
@@ -535,7 +541,7 @@ function draw(dt){
   const shown=dt>0?presentation?.sample(ball,residual)??ball:ball;
   const lit=drill?(drill.result?.success?0:7):run.lit;
   renderer.render({
-    time,dt,hint:drill?null:hint,phase:phase(),ball:shown,angles,pillars:drill?null:p.state.pillars,...held,power,drill,
+    time,dt,hint:drill?null:hint,phase:phase(),ball:shown,angles,tide:!shifting||drill?null:{...tidePhase(tideTime),used:tideUsed===tidePhase(tideTime).cycle,age:time-tideHit},pillars:drill?null:p.state.pillars,...held,power,drill,
     // The physical vine stays visible while launch protection takes precedence.
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,

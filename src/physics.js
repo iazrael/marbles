@@ -1,3 +1,4 @@
+import {tideStrike} from './tide-trial.js';
 // 雨后温室 · deterministic, single-ball dynamics (logical px, seconds).
 // Coordinates are measured on the PLAYING surface, not the tops of the rails.
 // This module deliberately owns neither score, inventory nor wall-clock time.
@@ -408,6 +409,14 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       }else{ball.vy=-1010;ball.vx=ball.x>vine.x?-420:420;}
       if(onImpact)impact('vine',null,vx,vy);
       emit('vine');
+    }
+    if(input.tideOpen&&ball.y>=startY){
+      const {vx,vy}=ball;
+      if(tideStrike(ball,startX,startY,input)){
+        direct=-1;lipReady=false;heartArmed=false;resetDwell();
+        if(onImpact)impact('tide',null,vx,vy);
+        emit('tide');return;
+      }
     }
     if (ball.y>=DRAIN.y) {
       direct=-1;lipReady=false;
