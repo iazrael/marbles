@@ -34,7 +34,7 @@ test('production ships shifting pillars by default and keeps the prior editions 
   assert.ok(entry.includes('./'+path+'/assets/rainforest.avif'));
   assert.ok(!entry.includes('/assets/conservatory.webp'));
   assert.ok(!entry.includes('/assets/chrome.webp'));
-  assert.match(entry,/雨林石潭/);
+  assert.match(entry,/<title>野生球台 · 回声一杆<\/title>/);
   assert.doesNotMatch(entry,/温室|银球/);
   for(const page of [legacy,dual]){
     assert.doesNotMatch(page,/雨林石潭|rainforest/);

@@ -625,6 +625,30 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     oval(c,x,y,R,R,null,charged?(f.pillars?'#ffdc7c':'#76fbff'):shifting?'#693218':'#f9f4d9cd',charged?2.9:1.5);
     c.restore();
   }
+  function shotEcho(f){
+    if(!f.echo)return;
+    const {ghost,marks,burst}=f.echo;
+    c.save();
+    for(const p of marks){
+      const y=Y(p.y);
+      light('#7bf7de',p.x,y,77,64,.55);
+      oval(c,p.x,y,31,24,null,'#a0ffdeba',3);
+    }
+    if(ghost&&!f.reducedMotion){
+      const x=ghost.x,y=Y(ghost.y);
+      light('#77ffdf',x,y,51,48,.55);
+      oval(c,x,y,R-2,R-2,'#93f3d270','#c3fff1e8',3);
+      oval(c,x-4,y-4,3,3,'#eafff4df');
+    }
+    if(burst){
+      const {x,y,progress}=burst,r=f.reducedMotion?45:26+progress*71;
+      c.globalAlpha=1-progress;
+      light('#fce6a4',x,Y(y),r+36,r+33,.8);
+      oval(c,x,Y(y),r,r*.8,null,'#d2fff1',5);
+      oval(c,x,Y(y),r*.68,r*.58,null,'#ffeaaa',3);
+    }
+    c.restore();
+  }
   function render(f,events=[]){
     ingest(f,events);
     c.setTransform(1,0,0,1,0,0);
@@ -656,6 +680,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     effects(f);
     kinetics.draw(f.time,f.reducedMotion,f.pillars?.posts??BUMPERS);
     overlay?.inlay(c,Y,light,f);
+    shotEcho(f);
     if(!f.drill?.result?.success)marble(f);
     overlay?.foreground(c,Y,light,f);
   }
