@@ -54,9 +54,9 @@ export function createCup(part,sprite,Y){
     // Only the caps move to the projected rim. A separate piece of painted
     // stipe bridges the moving cap joint to the fixed root, behind both.
     const scale=.4+.6*grow;
-    const shoulder=38*scale+offset,foot=52; // y142 and y156 in the atlas
+    const shoulder=31*scale+offset,foot=37; // y135 and y141 in the atlas
     mount.x=seat.x+jointX*(scale+1)/2;
-    sprite(stem,'borrow-mushroom-stem',0,mount,20*scale,height,ball,
+    sprite(stem,'borrow-mushroom-stem',0,mount,30*scale,height,ball,
       (shoulder+foot)/2,Math.abs(shoulder-foot)+12*scale);
     stem.style.opacity=String(grow);
     sprite(root,art,15,seat,208,height,ball);

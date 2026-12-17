@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPhysics } from '../src/physics.js';
-import { SOCKETS,STEP } from '../src/contract.js';
+import { SOCKETS,STEP,W } from '../src/contract.js';
 import { createGarden,gardenArt } from '../src/pillar-art.js';
 
-test('flower rests for the actual physics exclusion window, including vine rescue and park',()=>{
+test('mushroom rests for the actual physics exclusion window, including vine rescue and park',()=>{
   const p=createPhysics({polish:true,shifting:true});
   const input={modules:['magnet','vine'],left:true,right:true,shield:true};
   p.launch(0);
@@ -27,7 +27,7 @@ test('flower rests for the actual physics exclusion window, including vine rescu
   assert.equal(p.flowerRest(),0);
 });
 
-test('apricot mushroom follows real high and cradle events and leaves a cutout for the ball',()=>{
+test('red mushroom follows real high and cradle events and leaves a cutout for the ball',()=>{
   const field={after(el){this.layer=el;},ownerDocument:{createElement:()=>({
     children:[],style:{},dataset:{},append(el){this.children.push(el);},setAttribute(){}
   })}};
@@ -52,6 +52,8 @@ test('apricot mushroom follows real high and cradle events and leaves a cutout f
   f.reducedMotion=false;
   f.magnetReady=false;
   const restingHeight=parseFloat(stem.style.height);
+  assert.ok(Math.abs(parseFloat(stem.style.width)*W/100-30)<.001,'use a chunky 30px stipe');
+  assert.ok(restingHeight*2896/100<=18.001,'root anchor keeps the bridge short at rest');
   f.ball.y-=62;
   draw();
   assert.ok(parseFloat(stem.style.height)>restingHeight,'stipe stretches to connect moving cap and rooted base');
