@@ -162,6 +162,9 @@ export function createSound(startMuted = false, shifting = false) {
         impulse(x,[[247,.108,.48,990],[332,.09,.29,498]]); break;
       case 'launch_feed':
         bell(x,392,.09,.42);bell(x,523.25,.1,.38,.07);break;
+      case 'tide':
+        impulse(x,[[214,.095,.35,410]],[1180,.15,.13]);
+        bell(x,392,.07,.46,.04);bell(x,587.33,.06,.32,.12);break;
       case 'vine': case 'save':
         [294,440,587.33].forEach((f,i)=>bell(x,f,.126,.68,i*.06)); break;
       case 'grow':
