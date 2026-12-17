@@ -10,7 +10,8 @@ const cradle=[8,8,9,10,10,10,11,11,7,13];
 
 export function createCup(part,sprite,Y){
   const stem=part('spring-stem'),root=part('spring-root'),cup=part('spring-cup');
-  const mount={x:seat.x+61,y:seat.y}; // 165px hinge in a 208px cell
+  const jointX=14; // x118 in a 208px cell, relative to its center
+  const mount={x:seat.x+jointX,y:seat.y};
   let strike=null,planted=-1;
   function reset(){strike=null;planted=-1;}
 
@@ -54,7 +55,7 @@ export function createCup(part,sprite,Y){
     // stipe bridges the moving cap joint to the fixed root, behind both.
     const scale=.4+.6*grow;
     const shoulder=38*scale+offset,foot=52; // y142 and y156 in the atlas
-    mount.x=seat.x+61*(scale+1)/2;
+    mount.x=seat.x+jointX*(scale+1)/2;
     sprite(stem,'borrow-mushroom-stem',0,mount,20*scale,height,ball,
       (shoulder+foot)/2,Math.abs(shoulder-foot)+12*scale);
     stem.style.opacity=String(grow);
