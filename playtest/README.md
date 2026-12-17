@@ -1,0 +1,12 @@
+# Gameplay playtests
+
+The production game is unchanged. These frozen phone builds are published only under /playtest/.
+Each branch is independently buildable and uses a separate save namespace or no persistent saves.
+
+| Slot | Source ref | Commit | Build |
+|---|---|---|---|
+| a | `playtest/slot-a` | `1975044ad7093cae149c400cf75ead7e28f3628b` | `node scripts/build.mjs` |
+| b | `playtest/slot-b` | `ab148ed28a5738acd66563dc6046ff7da870c98c` | `node scripts/build.mjs` |
+| c | `playtest/slot-c` | `ee51b286a2c23539d42e84f24f431bc9c18c47fc` | `node scripts/build.mjs` |
+| d | `playtest/slot-d` | `f592734134a466f0613dd9a64ec10e0362115d15` | `node scripts/build-twins.mjs` |
+| e | `playtest/slot-e` | `b6329182f813ba17642ac94755b84e46fa146b77` | `node scripts/build.mjs` |

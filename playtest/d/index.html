@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071b18">
+<meta name="description" content="击碎花灯，让银球和露珠一同点亮机心。">
+<title>雨后温室 · 双珠护航</title>
+<link rel="preload" href="./assets/rainforest.avif" as="image" type="image/avif">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="surround" aria-hidden="true"></div>
+<main id="stage" aria-label="野生球台 · 雨后温室" data-phase="loading" data-drill>
+  <div id="table">
+    <canvas id="field" aria-label="温室弹珠台，左侧琥珀坡道，顶部三盏花灯">请使用支持画布的浏览器打开。</canvas>
+    <div id="touch" aria-label="球台操作">
+      <button type="button" id="left" aria-label="左挡板" aria-keyshortcuts="ArrowLeft A" data-pad="left"></button>
+      <button type="button" id="right" aria-label="右挡板" aria-keyshortcuts="ArrowRight D" data-pad="right"></button>
+    </div>
+    <header>
+      <div id="meters">
+        <div id="plaque"><output id="score" aria-live="off" aria-label="分数">000 000</output><span id="practiceTitle">双珠护航</span></div>
+        <div id="balls" role="img" aria-label="还有三球"><i></i><i></i><i></i></div>
+        <span id="practiceBadge">试玩 · 不计分</span>
+        <span class="filler"></span>
+        <div id="buildInfo"><span id="buildVersion">D</span><span id="buildMode">试玩</span></div>
+        <button id="pause" type="button" aria-label="暂停" aria-keyshortcuts="P Escape"><span></span></button>
+      </div>
+      <div id="mission" hidden><span class="rule"></span><span id="goal"></span><span id="feedback" aria-live="polite" aria-atomic="true"></span><span class="rule"></span></div>
+    </header>
+    <div id="deck">
+      <div class="paddle lower-left" aria-hidden="true"><div class="wing"><i></i></div></div>
+      <div id="launchArea">
+        <button type="button" id="launch" aria-keyshortcuts="Space"><span id="launchText">开球</span></button>
+        <span id="releaseHint">两颗球各击中白荷一次，可互救一次。</span>
+      </div>
+      <div id="inPlay"><strong id="chain"></strong><span id="coach"></span></div>
+      <div class="paddle lower-right" aria-hidden="true"><div class="wing"><i></i></div></div>
+    </div>
+  </div>
+  <section id="veil" hidden>
+    <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="heading" tabindex="-1">
+      <p id="seal">雨后温室</p>
+      <h1 id="heading"></h1>
+      <div id="content"></div>
+    </div>
+  </section>
+  <div id="boot" role="status">
+    <div class="intro"><i></i><h1>雨后温室</h1><p>野 生 球 台</p></div>
+  </div>
+  <noscript>需要启用 JavaScript 才能发射弹珠。</noscript>
+</main>
+<script type="module" src="./prototype/twins-play.js"></script>
+</body>
+</html>

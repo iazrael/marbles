@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071b18">
+<meta name="description" content="击花攒分，弹珠入池收分；掉球会丢失未收的分。">
+<title>野生球台 · 见好就收</title>
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/aim.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/audio.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/boot.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/contract.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/electric.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/game-log.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/iris.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/kinetics.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/last-shot.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/main.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/observe.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/physics.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/pillar-art.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/pillars.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/pollen.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/presentation.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/render.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/return-rail.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/rules.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/spring-cup.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/tracks.js">
+<link rel="modulepreload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/two-leaf.js">
+<link rel="preload" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/assets/garden-core.webp" as="image">
+<link rel="stylesheet" href="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/style.css">
+</head>
+<body data-shifting-pillars data-trial-b>
+<picture hidden>
+<source type="image/avif" srcset="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/assets/rainforest.avif">
+<img id="shiftPlate" alt="" fetchpriority="high" src="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/assets/rainforest.webp">
+</picture>
+<div id="surround" aria-hidden="true"></div>
+<main id="stage" aria-label="野生球台 · 见好就收" data-phase="loading">
+  <div id="table">
+    <canvas id="field" aria-label="雨林弹珠台，左侧树根坡道，击花攒分，弹珠入池收分">请使用支持画布的浏览器打开。</canvas>
+    <div id="touch" aria-label="球台操作">
+      <button type="button" id="left" aria-label="左挡板" aria-keyshortcuts="ArrowLeft A" data-pad="left"></button>
+      <button type="button" id="right" aria-label="右挡板" aria-keyshortcuts="ArrowRight D" data-pad="right"></button>
+    </div>
+    <header>
+      <div id="meters">
+        <div id="plaque"><output id="score" aria-live="off" aria-label="分数">000 000</output><span id="practiceTitle">最后一拍</span></div>
+        <div id="balls" role="img" aria-label="还有三球"><i></i><i></i><i></i></div>
+        <span id="practiceBadge">练习 · 不计分</span>
+        <span class="filler"></span>
+        <div id="buildInfo"><span id="buildVersion" title="构建 ab148ed" data-build="ab148ed28a5738acd66563dc6046ff7da870c98c">v1.6.5</span><span id="buildMode">标准</span></div>
+        <button id="pause" type="button" aria-label="暂停" aria-keyshortcuts="P Escape"><span></span></button>
+      </div>
+      <div id="mission"><span class="rule"></span><span id="goal">先击花攒分，再入池收分</span><span id="feedback" aria-live="polite" aria-atomic="true"></span><span class="rule"></span></div>
+    </header>
+    <div id="deck">
+      <div class="paddle lower-left" aria-hidden="true"><div class="wing"><i></i></div></div>
+      <div id="launchArea">
+        <button type="button" id="launch" aria-keyshortcuts="Space"><span id="launchText">按住蓄力</span><span class="meter"><i></i></span></button>
+        <span id="releaseHint">松开发射</span>
+      </div>
+      <div id="inPlay"><strong id="chain"></strong><span id="coach"></span></div>
+      <div class="paddle lower-right" aria-hidden="true"><div class="wing"><i></i></div></div>
+    </div>
+  </div>
+  <section id="veil" hidden>
+    <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="heading" tabindex="-1">
+      <p id="seal">见好就收</p>
+      <h1 id="heading"></h1>
+      <div id="content"></div>
+    </div>
+  </section>
+  <div id="boot" role="status">
+    <div class="intro"><i></i><h1>见好就收</h1><p>野 生 球 台</p></div>
+  </div>
+  <noscript>需要启用 JavaScript 才能发射弹珠。</noscript>
+</main>
+<script type="module" src="./game-ab148ed28a5738acd66563dc6046ff7da870c98c/src/boot.js"></script>
+</body>
+</html>

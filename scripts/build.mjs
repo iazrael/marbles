@@ -66,4 +66,18 @@ for (const page of ['', 'three-ball/']) {
     await cp(new URL(name, root), new URL(page+name, out));
   }
 }
+// Standalone gameplay trials are shipped as static files, never loaded by the
+// official table. A checkout without the optional trial bundle still builds.
+const playtest = new URL('playtest/', root);
+const trialEntries = await readdir(playtest).catch(error => {
+  if (error.code === 'ENOENT') return null;
+  throw error;
+});
+if (trialEntries) {
+  for (const slot of ['a','b','c','d','e']) {
+    const entry = await readFile(new URL(slot+'/index.html', playtest), 'utf8');
+    if (!entry.includes('<title>')) throw new Error('Missing playtest title: '+slot);
+  }
+  await cp(playtest, new URL('playtest/', out), {recursive:true});
+}
 console.log(fileURLToPath(out));
