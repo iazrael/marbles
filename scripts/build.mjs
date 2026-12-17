@@ -35,7 +35,7 @@ const shifting = html
   .replace('左侧琥珀坡道，顶部三盏花灯', '左侧琥珀坡道，击破所有花苞后可击中白荷');
 // Fetch the module graph in parallel with the table rather than waiting for
 // boot → main → physics → render → garden in series. Archives keep their shell.
-const modules=(await readdir(new URL('src/', root))).filter(name=>name.endsWith('.js')).sort();
+const modules=(await readdir(new URL('src/', root))).filter(name=>name.endsWith('.js')&&name!=='two-leaf-art.js').sort();
 const hints=[
   ...modules.map(name=>`<link rel="modulepreload" href="./${runtime}src/${name}">`),
   ...['garden-core','chrome'].map(name=>

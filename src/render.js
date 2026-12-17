@@ -188,7 +188,7 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving){
   c.restore();
 }
 
-export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false}={}) {
+export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false,leafPreview=false}={}) {
   const projection=polish?heartBands:bands;
   const {images,prepare}=await tableArt(shifting);
   const c=canvas.getContext('2d',{alpha:false});
@@ -211,12 +211,13 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     return [SOCKETS.coil.x+x,Y(SOCKETS.coil.y)+y];
   };
   const garden=shifting?createGarden(canvas,Y,images):null;
+  const twoLeaf=shifting&&leafPreview?(await import('./two-leaf-art.js')).createTwoLeafArt(canvas,Y):null;
   const kinetics=createKinetics(c,Y,light,rampDots,shifting?null:terminal);
   let railExit=-100;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
-    railExit=-100;kinetics.reset();garden?.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
+    railExit=-100;kinetics.reset();garden?.reset();twoLeaf?.reset();hits.fill(-100);surge=vinePop=rampGlow=coilHit=magHit=fire=-100;
   };
   // Flush, inlaid, visibly unoccupied docking points. No false raised collision.
   function socket(ctx,key){
@@ -555,6 +556,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       if(!f.pillars)iris(c,Y,light,f,f.time-surge);
     }
     garden?.draw(f,H+extra,events);
+    twoLeaf?.draw(f,H+extra,events);
     if(polish)teaching(c,Y,light,f.hint,f.pillars?.posts);
     plunger(f);
     for(const key of f.modules)moduleArt(f,key);

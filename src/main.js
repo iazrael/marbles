@@ -1,3 +1,4 @@
+import { createTwoLeaf } from './two-leaf.js';
 import { HEART, STEP } from './contract.js';
 import { PARTS, POLISHED_PARTS, canHitHeart, lampCount, lampMask, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
@@ -285,7 +286,10 @@ function resume(){
   if(run.phase==='playing')show('继续',.58);
 }
 pause.onclick=pauseGame;
+const leafPreview=shifting&&params.get('leaves')==='1';
+let twoLeaf=leafPreview?createTwoLeaf():null;
 function reset(){
+  if(twoLeaf)twoLeaf=createTwoLeaf();
   if(phase()==='paused')journal?.save(trace,'restarted');
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
@@ -491,7 +495,9 @@ function step(){
   }
   for(const e of scoringOrder(run,contacts,p.flips)){
     const gain=run.score;
+    const litBefore=run.lit;
     const extras=applyHit(run,e,p.state.pillars?.posts);
+    twoLeaf?.observe(e,litBefore,extras,time);
     trace?.event(e,run,extras);
     if(e.type!=='active_flip')post({...e,points:run.score-gain});
     for(const additional of extras){
@@ -531,6 +537,7 @@ function draw(dt){
     modules:drill?[]:run.modules,shield:!drill&&run.shield,charged:!drill&&run.charged,
     seed:drill?null:run.seed,receiving:drill?null:run.receiving,
     flowerRest:shifting&&!drill?p.flowerRest():0,
+    twoLeaf:drill?null:twoLeaf?.view(time,lit===lampMask(run)),
     openingLeaf:shifting&&!drill&&p.openingLeaf(),
     magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
     polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&lit===lampMask(run)?1-run.opening/HEART.opening:0,
@@ -577,7 +584,7 @@ function fail(error){
 }
 async function boot(){
   const {createRenderer}=await import('./render.js');
-  renderer=await createRenderer(canvas,{polish,shifting});
+  renderer=await createRenderer(canvas,{polish,shifting,leafPreview});
   resize();hud();draw(0);
   $('boot').hidden=true;running=true;
   new ResizeObserver(resize).observe(stage);

@@ -13,7 +13,7 @@ function pressed(ranges,step){
 }
 
 export function replay({launches,choices=[]}, {
-  aim=false,observe=false,polish=false,shifting=false,openingFeed=false,gardenRacks=false,layoutSeed,physics=createPhysics,logic=rules,onStep
+  aim=false,observe=false,polish=false,shifting=false,openingFeed=false,gardenRacks=false,layoutSeed,physics=createPhysics,logic=rules,onStep,onScore
 }={}){
   const p=physics({observe,polish,shifting,gardenRacks,layoutSeed}),game=logic.newRun({polish,shifting}),events=[];
   const meter=observe?createObserver(aim?'B':'A'):null;
@@ -50,7 +50,9 @@ export function replay({launches,choices=[]}, {
       const ordered=logic.scoringOrder?.(game,contacts,p.flips)??contacts;
       for(const e of ordered){
         const gain=game.score;
+        const litBefore=game.lit;
         const extras=logic.applyHit(game,e,p.state.pillars?.posts);
+        onScore?.(e,litBefore,extras,n);
         if(e.type!=='active_flip')record(n,{...e,points:game.score-gain});
         for(const extra of extras){
           p.pillars?.onEvent(extra);
