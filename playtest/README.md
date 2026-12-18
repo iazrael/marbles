@@ -11,3 +11,4 @@ Each branch is independently buildable and uses a separate save namespace or no 
 | d | `playtest/slot-d` | `f592734134a466f0613dd9a64ec10e0362115d15` | `node scripts/build-twins.mjs` |
 | e | `playtest/slot-e` | `b6329182f813ba17642ac94755b84e46fa146b77` | `node scripts/build.mjs` |
 | f | `playtest/slot-f` | `429c7211edcbec3bf7649ce421c52bfe0ab68fcd` | `node scripts/build.mjs` |
+| g | `playtest/slot-g` | `614cecf574cfbc1307b057588cd7c94272fc0ae7` | `FLOWER_ROUTES=1 node scripts/build.mjs` |
