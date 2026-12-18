@@ -5,6 +5,8 @@ import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP, HEART } from 
 import { track, returnPath, gatherTime, returnTime } from './tracks.js';
 import { createPillars } from './pillars.js';
 
+import { CREEK_TO_LOTUS, ROOT_RETURN, entersCreek } from './flower-route.js';
+
 const GRAVITY = 1380;
 const MAX_SPEED = 2280;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -73,7 +75,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   function cancelHold(){heldTime=0;state.magnetReady=false;}
   const flips=[],struck=[false,false],armed=[false,false],down=[false,false];
   const quietUntil = Object.create(null);
-  let path, travel, speed, release, nextNode, entryX, entryY, returnAge;
+  let path, travel, speed, release, branch, nextNode, entryX, entryY, returnAge;
   let time, slowX, slowY, slowAt, vineUsed, magnetUntil, assistedAt;
   let events, hasCoil, hasMagnet, hasVine, openBuds=0;
 
@@ -140,6 +142,21 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     ball.vx=(x-ball.x)/dt; ball.vy=(y-ball.y)/dt;
     ball.x=x; ball.y=y;
   }
+  function rideBranch(dt){
+    travel=Math.min(path.length,travel+speed*dt);
+    moveOnPath(dt,travel,Math.max(0,1-travel/100));
+    ball.progress=travel/path.length;
+    if(travel<path.length)return;
+    const {vx,vy}=ball;
+    ball.mode='free';ball.progress=0;
+    // The last part to the white lotus is real free flight, not a score cue.
+    if(branch==='right'){ball.vx=-1090;ball.vy=-615;}
+    else {ball.vx=80;ball.vy=480;heartArmed=false;}
+    const exit=branch==='left'?'rail_exit':'creek_exit';
+    if(onImpact)impact(exit,null,vx,vy);
+    emit(exit);resetDwell();
+  }
+
   function ride(dt) {
     const launching=ball.mode==='launch';
     travel=Math.min(path.length,travel+speed*dt);
@@ -331,6 +348,14 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       if(ball.mode==='return')return;
     }
 
+    if(input.route==='right'&&heartArmed&&entersCreek(startX,startY,ball)){
+      if(onImpact)impact('creek_enter',null,ball.vx,ball.vy);
+      emit('creek_enter');
+      branch='right';direct=-1;lipReady=false;
+      startPath('branch',CREEK_TO_LOTUS,Math.max(760,Math.min(1340,Math.hypot(ball.vx,ball.vy))));
+      return;
+    }
+
     // Capture only a directed shot entering the glass mouth. A ball dropping
     // down the side guide rolls past it, rather than scoring by proximity.
     const rx=ball.x-RAMP.x, ry=ball.y-RAMP.y;
@@ -339,6 +364,13 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         into>300 && ball.vx<110 && ball.vy<155;
     const pull=!entry && lipReady && hasMagnet && magneticLip(rx,ry,ball.vx,ball.vy,dt);
     if (entry||pull) {
+      if(input.route==='left'){
+        if(onImpact)impact('root_return',null,ball.vx,ball.vy);
+        emit('root_return');
+        branch='left';direct=-1;lipReady=heartArmed=false;
+        startPath('branch',ROOT_RETURN,640+240*unit(into/MAX_SPEED));
+        return;
+      }
       if(onImpact)impact('ramp',null,ball.vx,ball.vy);
       if(pull)emit('pull');
       direct=-1;lipReady=false;
@@ -459,6 +491,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       if (ball.mode==='ready') ball.y=LAUNCH.y+48*unit(input.power);
       else if (ball.mode==='free') free(dt,input);
       else if (ball.mode==='return') rideReturn(dt);
+      else if (ball.mode==='branch') rideBranch(dt);
       else if (ball.mode==='launch' || ball.mode==='ramp') ride(dt);
       if (ball.mode==='drained') break;
     }

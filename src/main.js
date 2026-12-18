@@ -1,6 +1,6 @@
 import { createTwoLeaf } from './two-leaf.js';
 import { HEART, STEP } from './contract.js';
-import { PARTS, POLISHED_PARTS, canHitHeart, lampCount, lampMask, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
+import { PARTS, POLISHED_PARTS, canHitHeart, lotusFed, lampCount, lampMask, newRun, choose, fire, tick, applyHit, scoringOrder, leafCount, options } from './rules.js';
 import { createPhysics } from './physics.js';
 import { canPractice, createLastShot, practiceGardenFrame } from './last-shot.js';
 import { createGuide, createTutor } from './aim.js';
@@ -9,12 +9,13 @@ import { addLogExport, createJournal, createTrace } from './game-log.js';
 import { createSound } from './audio.js';
 import { createBallPresentation } from './presentation.js';
 
+const flowerRoutes=document.body.hasAttribute('data-flower-routes')&&new URLSearchParams(location.search).get('classic')!=='1';
 const $=id=>document.getElementById(id);
 const stage=$('stage'), table=$('table'), canvas=$('field'), sheet=$('sheet'), veil=$('veil'), content=$('content');
 const launch=$('launch'), feedback=$('feedback'), pause=$('pause'), keys=new Map();
 const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const stored=(key,fallback)=>{try{return localStorage.getItem('wild.pinball.'+key)??fallback;}catch{return fallback;}};
-function write(key,v){try{localStorage.setItem('wild.pinball.'+key,String(v));}catch{/* Private storage disabled. */}}
+const stored=(key,fallback)=>{try{return localStorage.getItem((flowerRoutes?'wild.pinball.flower-route.':'wild.pinball.')+key)??fallback;}catch{return fallback;}};
+function write(key,v){try{localStorage.setItem((flowerRoutes?'wild.pinball.flower-route.':'wild.pinball.')+key,String(v));}catch{/* Private storage disabled. */}}
 const digits=n=>String(Math.trunc(n)).padStart(6,'0').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=value; };
 const params=new URLSearchParams(location.search);
@@ -24,7 +25,7 @@ const venue=shifting?'雨林石潭':'雨后温室';
 const victory=shifting?'白荷盛放':'温室盛放';
 const leafPreview=shifting&&params.get('leaves')==='1';
 stage.toggleAttribute('data-botanical-props',shifting);
-const aim=polish?params.get('aim')!=='0':params.get('aim')==='1';
+const aim=flowerRoutes?false:polish?params.get('aim')!=='0':params.get('aim')==='1';
 const observe=params.get('observe')==='1';
 const parts=polish?POLISHED_PARTS:PARTS;
 const bestKey=polish?'best.heart':'best';
@@ -38,8 +39,9 @@ buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe
 buildMode.title=(shifting?'雨林白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+(shifting?' · 对局记录仅存本机':' · 记录'+(observe?'开':'关'));
 buildMode.toggleAttribute('data-preview',aim||observe||leafPreview);
 if(leafPreview)buildMode.textContent='双叶试';
+if(flowerRoutes)buildMode.textContent='花路试';
 
-const journal=shifting?createJournal():null;
+const journal=shifting?createJournal(undefined,flowerRoutes?'wild.pinball.flower-route.log.v1.':undefined):null;
 const presentation=shifting?createBallPresentation():null;
 let trace,regularTrace;
 function newTrace(options){
@@ -47,7 +49,7 @@ function newTrace(options){
   return shifting?createTrace({
     id:Date.now()+(options.practice?'-p':'-g'),
     build:version.dataset.build??'local',version:version.textContent,
-    oneHand,aim,observe,...options,
+    oneHand,aim,observe,...(flowerRoutes?{flowerRoutes:true}:{}),...options,
   }):null;
 }
 function checkpoint(){
@@ -66,7 +68,7 @@ let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
 const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
 let meter=newMeter(), guide=newGuide(), hint=null;
-let run=newRun({polish,shifting}), previousPhase='ready', renderer, running=false;
+let run=newRun({polish,shifting,flowerRoutes}), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
 let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
@@ -259,13 +261,13 @@ function pauseGame(){
   const current=drill??run;
   trace?.action('pause');journal?.save(trace,'paused');
   previousPhase=current.phase; current.phase='paused'; audio.pause(true);
-  const lesson=shifting?'击破花苞，等白荷盛开，再挥拍打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
+  const lesson=flowerRoutes?'先用挡板击花。左花改道稳回左板，集齐花苞开荷；右花让白荷先开，也打开右下近道。':shifting?'击破花苞，等白荷盛开，再挥拍打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet(drill?'练习暂停':'已暂停',
     '<button id="continue" class="metal">继续'+(drill?'练习':'游戏')+'</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
     '<p id="handTip" class="tip"></p>'+
     (drill?'<button id="retryShot" class="dim">再试这球</button><button id="backToResult" class="dim">返回结算</button>':
-    '<p class="tip">'+lesson+'<br>'+(shifting?'左坡沾满花粉，下次可多破一朵。':'左坡充电，下一次撞灯可多亮一盏。')+'</p>'+
+    '<p class="tip">'+lesson+'<br>'+(flowerRoutes?'白荷命中后，下一阵可以重新选路。':shifting?'左坡沾满花粉，下次可多破一朵。':'左坡充电，下一次撞灯可多亮一盏。')+'</p>'+
     '<button id="restart" class="dim">重新开始</button>'+
     '<small class="settingsSummary">'+buildMode.title+'</small>'),drill?'最后一拍 · 不计分':venue);
   if(!drill)addExport();
@@ -296,7 +298,7 @@ function reset(){
   if(phase()==='paused')journal?.save(trace,'restarted');
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
-  run=newRun({polish,shifting});p=newPhysics();activeTime=0;time=0;banked=0;
+  run=newRun({polish,shifting,flowerRoutes});p=newPhysics();activeTime=0;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
@@ -364,12 +366,12 @@ function finish(){
   summary();
 }
 function summary(){
-  const available=canPractice(run);
-  const stats=shifting?(run.blooms?'命中白荷 '+run.blooms+' 次':run.lit===lampMask(run)?'白荷已开':'击破 '+run.bestLit+' / 3 朵')
-    :run.blooms?'盛放 '+run.blooms+' 次':polish&&run.lit===lampMask(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
+  const available=!flowerRoutes&&canPractice(run);
+  const stats=shifting?(run.blooms?'命中白荷 '+run.blooms+' 次':lotusFed(run)?'白荷已开':'击破 '+run.bestLit+' / 3 朵')
+    :run.blooms?'盛放 '+run.blooms+' 次':polish&&lotusFed(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
   const tip=available?'差最后一拍。练习用固定来球，不计分。':run.blooms
-   ?(shifting?'换个帮手，试试不同的球路。':'再种一种机关，试试不同的球路。')
-   :polish&&run.lit===lampMask(run)?(shifting?'白荷已开。下一次，用挡板把球打中白荷。':'三灯已齐。下一次，用挡板把球打进金色花心。')
+   ?(flowerRoutes?'下一局，试试先打另一侧的花。':shifting?'换个帮手，试试不同的球路。':'再种一种机关，试试不同的球路。')
+   :polish&&lotusFed(run)?(shifting?'白荷已开。下一次，用挡板把球打中白荷。':'三灯已齐。下一次，用挡板把球打进金色花心。')
    :run.rampCount===0?(shifting?'试着用右挡板打进左侧的树根坡道。':'试着用右挡板打进左侧的琥珀坡道。')
    :run.modules.includes('coil')?shifting?'先走左坡沾满花粉，再撞花粉荚，击破剩下的花苞。':'让蓄电的球撞到引雷柱，一次点亮三灯。':shifting?'从左坡沾满花粉，再撞花苞可多击破一朵。':'从左坡充电，再撞一盏花灯，可多亮一盏。';
   openSheet(run.blooms?victory:'雨歇了',
@@ -442,8 +444,9 @@ function hud(){
   stage.classList.toggle('charged',charged);
   if(banked!==run.score||!run.score){banked=run.score;put('score',digits(banked));}
   const count=leafCount(lit), total=lampCount(run);
-  const heart=polish&&lit===lampMask(run);
-  const goal=heart?(run.opening?(shifting?'白荷初绽':'机心开启中'):'')
+  const heart=polish&&lotusFed(run);
+  const goal=flowerRoutes?(!run.route?'先击左花或右花':run.route==='right'?(run.opening?'白荷初绽':'近道已开'):'树洞回球 · 花苞 '+count+' / '+total)
+         :heart?(run.opening?(shifting?'白荷初绽':'机心开启中'):'')
          :charged?(shifting?'花粉已满':run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
          :shifting&&p.state.pillars.motion?'命中白荷'
          :run.bloomTime>0?(shifting?'命中白荷 · 花苞 '+count+' / '+total:'三灯齐亮 · 温室盛放')
@@ -458,7 +461,7 @@ function hud(){
     put('chain',streak>1?'连击 ×'+streak:protect?(run.shield?'开球保护 · 藤待命':'开球保护'):run.shield?'救球藤就绪':blooms?'盛放 ×'+blooms:venue);
     const next=oneHand?'点任意一侧，双板齐弹':'轻点左右半屏弹起挡板';
     const learn=polish&&guide&&!guide.learned&&!run.modules.includes('magnet');
-    put('coach',heart||run.receiving||run.seed||p.state.magnetReady||p.state.ball.mode==='return'?''
+    put('coach',flowerRoutes?'':heart||run.receiving||run.seed||p.state.magnetReady||p.state.ball.mode==='return'?''
       :polish&&run.bloomTime?(shifting?'命中白荷':'金心命中 · 温室盛放')
       :learn&&!hint&&!charged?(oneHand?'按住屏幕，试着托稳右板':'按住右半屏，让右板接住球')
       :hint?.copy&&!protect&&!charged&&!run.bloomTime?(shifting?'松板，早拍打花，晚拍上坡':'松板，早拍打灯，晚拍上坡')
@@ -472,7 +475,7 @@ function hud(){
 function step(){
   const input={left:held.left||impulse.left>0,right:held.right||impulse.right>0,
     power,lit:run.lit,modules:run.modules,shield:run.shield&&!run.saver,heart:canHitHeart(run),
-    returnRail:polish&&run.blooms===0};
+    ...(flowerRoutes?{route:run.route}:{}),returnRail:!flowerRoutes&&polish&&run.blooms===0};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
   trace?.begin(input,drill?.state??p.state);
@@ -502,7 +505,13 @@ function step(){
     const extras=applyHit(run,e,p.state.pillars?.posts);
     twoLeaf?.observe(e,litBefore,extras,time);
     trace?.event(e,run,extras);
-    if(e.type!=='active_flip')post({...e,points:run.score-gain});
+    // Undecided launch bounces are still audible, but shouldn't look like
+    // broken buds, and gate contacts reuse the existing ramp sound.
+    if(e.type!=='active_flip'){
+      const type=flowerRoutes&&e.type==='bumper'&&run.lit===litBefore&&!(litBefore&(1<<e.i))
+        ?'wall':e.type==='root_return'||e.type==='creek_enter'?'ramp':e.type;
+      post({...e,type,points:run.score-gain});
+    }
     for(const additional of extras){
       p.pillars?.onEvent(additional);
       meter?.bonus(additional);post(additional);
@@ -516,7 +525,7 @@ function step(){
     else if(extras.some(ev=>ev.type==='bloom')) show(shifting?'白荷  +3 000':'盛放  +3 000',polish ? .92 : 1.35,4,'bright');
     else if(extras.some(ev=>ev.type==='discharge'))show(shifting?'连锁击破':'连锁点灯',.92,3,'spark');
     else if(e.type==='pull'&&!shifting)show('磁花牵引 · 踏上左坡',1.1,3);
-    else if(e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show(shifting?'树根坡道 · 花粉已满':'琥珀坡道 · 充电',1.08,2,'spark');
+    else if(!flowerRoutes&&e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show(shifting?'树根坡道 · 花粉已满':'琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);
     else if(e.type==='magnet'&&!e.cradle&&!shifting)show('磁花回弹',.72,1);
     if(e.type==='drain'){
@@ -543,7 +552,8 @@ function draw(dt){
     twoLeaf:drill?null:twoLeaf?.view(time,lit===lampMask(run)),
     openingLeaf:shifting&&!drill&&p.openingLeaf(),
     magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
-    polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&lit===lampMask(run)?1-run.opening/HEART.opening:0,
+    ...(flowerRoutes?{flowerRoutes:true,route:run.route}:{}),
+    polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&(drill?lit===lampMask(run):lotusFed(run))?1-run.opening/HEART.opening:0,
     lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches,
     ...(shifting&&drill?practiceGardenFrame(drill):{}),
   },events);
@@ -587,7 +597,7 @@ function fail(error){
 }
 async function boot(){
   const {createRenderer}=await import('./render.js');
-  renderer=await createRenderer(canvas,{polish,shifting,leafPreview});
+  renderer=await createRenderer(canvas,{polish,shifting,leafPreview,flowerRoutes});
   resize();hud();draw(0);
   $('boot').hidden=true;running=true;
   new ResizeObserver(resize).observe(stage);

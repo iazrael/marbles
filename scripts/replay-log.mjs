@@ -18,7 +18,7 @@ export function simulate(log){
   if(!practice&&(!Number.isInteger(layoutSeed)||layoutSeed<0||layoutSeed>0xffffffff))
     throw Error('Missing rack seed');
   const trace=createTrace({practice});
-  const options={polish:true,shifting:true,gardenRacks:log.gardenRacks===true,layoutSeed,onImpact:trace.impact};
+  const options={polish:true,shifting:true,flowerRoutes:log.flowerRoutes===true,gardenRacks:log.gardenRacks===true,layoutSeed,onImpact:trace.impact};
   const run=newRun(options), p=practice?null:createPhysics(options);
   const drill=practice?createLastShot({retry,reduced,onImpact:trace.impact}):null;
   let mask=0,power=0,next=0;
@@ -48,7 +48,7 @@ export function simulate(log){
     if(t===ticks)break;
     const input={left:!!(mask&1),right:!!(mask&2),power,lit:run.lit,
       modules:run.modules,shield:run.shield&&!run.saver,
-      heart:canHitHeart(run),returnRail:run.blooms===0};
+      heart:canHitHeart(run),route:run.route,returnRail:!run.flowerRoutes&&run.blooms===0};
     trace.begin(input,drill?.state??p.state);
     if(drill){
       if(drill.phase!=='playing')invalid();

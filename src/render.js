@@ -1,3 +1,4 @@
+import { drawFlowerRoute, loadFlowerGrain } from './flower-route-art.js';
 import { renderDensity } from './presentation.js';
 import { createGarden, gardenArt } from './pillar-art.js';
 import { iris, teaching } from './iris.js';
@@ -237,7 +238,8 @@ function bat(c,spec,angle,y,lit,hint,tapCue,receiving,natural=false){
   c.restore();
 }
 
-export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false,leafPreview=false}={}) {
+export async function createRenderer(canvas,{polish=false,overlay=null,shifting=false,leafPreview=false,flowerRoutes=false}={}) {
+  const grain=flowerRoutes?await loadFlowerGrain():null;
   const projection=polish?heartBands:bands;
   const {images,prepare}=await tableArt(shifting);
   const c=canvas.getContext('2d',{alpha:false});
@@ -266,7 +268,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
     .then(({createTwoLeafArt})=>{twoLeaf=createTwoLeafArt(canvas,Y);})
     .catch(()=>{}); // Cosmetic preview failure must not block a playable table.
   const kinetics=createKinetics(c,Y,light,rampDots,shifting?null:terminal);
-  let railExit=-100,runnel=null;
+  let railExit=-100,runnel=null,routeOpened=-100;
   let grown={}, hits=Array(5).fill(-100), surge=-100, vinePop=-100, rampGlow=-100, coilHit=-100,magHit=-100, fire=-100;
   const reset=()=>{
     particles.length=flashes.length=trail.length=0; haveBall=false; grown={};
@@ -496,6 +498,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       const {x,y,type}=e;
       if(type==='reset'){reset();continue;}
       if(type==='save'||type==='drain'||type==='launch'){haveBall=false;trail.length=0;}
+      if(type==='route_open'){routeOpened=t;continue;}
       if(type==='rail_exit'){railExit=t;continue;}
       if(type==='launch')fire=t;
       if(type==='bumper')hits[e.i]=t;
@@ -642,6 +645,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       returnRail(c,Y,light,riding,f.time-railExit,runnel);
       if(!f.pillars)iris(c,Y,light,f,f.time-surge);
     }
+    if(flowerRoutes)drawFlowerRoute(c,Y,f,f.time-routeOpened,grain);
     garden?.draw(f,H+extra,events);
     twoLeaf?.draw(f,H+extra,events);
     if(polish)teaching(c,Y,light,f.hint,f.pillars?.posts);

@@ -94,14 +94,14 @@ export function createTrace(meta){
   return {action,begin,impact,rack,event,frame,snapshot,get ticks(){return t+1;}};
 }
 
-const prefix='wild.pinball.log.v1.';
+const defaultPrefix='wild.pinball.log.v1.';
 const limit=5, maxChars=320000;
 const keep=rows=>rows.sort((a,b)=>b.id.localeCompare(a.id)).filter((row,i,all)=>
   !row.practice||!all.slice(0,i).some(previous=>previous.practice)).slice(0,limit);
 
 // Read old sessions only on demand, never on the loading path. Keep the most
 // recent practice alongside real matches, so retries can't evict a full run.
-export function createJournal(getStorage=()=>localStorage){
+export function createJournal(getStorage=()=>localStorage,prefix=defaultPrefix){
   const memory=new Map();
   function keys(store){
     const list=[];

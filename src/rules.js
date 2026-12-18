@@ -5,6 +5,8 @@ export const PARTS = Object.freeze({
   magnet: { name: '磁花', place: '右下', effect: '吸住来球，弹向左侧坡道', hint: '撞右下磁花，借力上左坡' },
   vine: { name: '救球藤', place: '漏口', effect: '接住一次漏球，送回台面', hint: '漏口的藤蔓可救一次球' },
 });
+import { flowerSide } from './flower-route.js';
+
 const SHIELD_TIME = 3;
 const CHAIN_TIME = 2.5;
 const LIGHT_TIME = .92;
@@ -22,13 +24,15 @@ export function lampCount(s) {
 }
 export function lampMask(s) { return (1<<lampCount(s))-1; }
 
+export function lotusFed(s) { return s.route==='right' || s.lit===lampMask(s); }
 export function canHitHeart(s) {
-  return s.polish===true && s.phase==='playing' && s.lit===lampMask(s) && s.opening===0;
+  return s.polish===true && s.phase==='playing' && lotusFed(s) && s.opening===0;
 }
 
-export function newRun({polish=false,shifting=false}={}) {
+export function newRun({polish=false,shifting=false,flowerRoutes=false}={}) {
   return {
     ...(polish&&shifting?{shifting:true}:{}),
+    ...(flowerRoutes&&polish&&shifting?{flowerRoutes:true,route:null,routeArmed:false}:{}),
     ...(polish?{polish:true,opening:0,seed:null,canPrime:false,receiving:null}:{}),
     phase: 'ready', score: 0, number: 1, modules: [], shield: false,
     lit: 0, bestLit: 0, charged: false, blooms: 0, streak: 0, bestStreak: 0,
@@ -89,11 +93,12 @@ function clearPowers(s) {
   s.seed=s.receiving=null;s.canPrime=false;
 }
 function prime(s,source,e,out) {
-  if(s.seed||s.charged||s.lit===lampMask(s))return;
+  if(s.seed||s.charged||lotusFed(s))return;
   s.seed=source;
   out.push({type:'seed',source,x:e.x,y:e.y});
 }
 function drain(s, out) {
+  if(s.flowerRoutes)s.routeArmed=false;
   if(s.polish)clearPowers(s);
   s.charged = false;
   s.chainTime = s.streak = s.bloomTime = 0;
@@ -122,11 +127,13 @@ export function applyHit(s, e, posts) {
   if (e.type==='drain') { drain(s,out); return out; }
   if (e.type==='heart' && canHitHeart(s)) {
     clearPowers(s);
+    if(s.flowerRoutes){s.route=null;s.routeArmed=false;}
     s.blooms++;s.lit=0;s.bloomTime=LIGHT_TIME;s.score+=3000;
     return [{type:'bloom',x:HEART.x,y:HEART.y,points:3000,heart:true,...(s.shifting?{lampCount:lampCount(s)}:{})}];
   }
   if (s.polish && e.type==='active_flip') {
-    s.canPrime=s.lit!==lampMask(s) && !s.charged && !s.seed && s.modules.includes('coil');
+    if(s.flowerRoutes)s.routeArmed=true;
+    s.canPrime=!lotusFed(s) && !s.charged && !s.seed && s.modules.includes('coil');
     if(s.receiving==='vine'){
       s.canPrime=false;
       prime(s,'vine',e,out);
@@ -147,22 +154,40 @@ export function applyHit(s, e, posts) {
     if(e.type==='rescue')s.receiving=null;
   }
   if (e.type==='rescue') { s.rescueCount++; return out; }
+  if (e.type==='root_return' || e.type==='creek_enter') {
+    s.score+=e.type==='root_return'?350:500;
+    s.rampCount++;
+    return out;
+  }
   if (!['bumper','coil','magnet','ramp'].includes(e.type)) return out;
   const total=lampCount(s), full=lampMask(s);
   if (e.type==='bumper' && (!Number.isInteger(e.i)||e.i<0||e.i>=total)) return out;
+  const fedBefore=lotusFed(s);
+  if(s.flowerRoutes&&!s.route&&e.type==='bumper'){
+    // A plunger ricochet can't spend the choice before the player gets a shot.
+    if(!s.routeArmed)return out;
+    if(!(s.lit&(1<<e.i))){
+      const side=flowerSide(posts,e.i);
+      if(side){
+        s.route=side;
+        out.push({type:'route_open',route:side,x:e.x,y:e.y});
+      }
+    }
+  }
   s.streak=s.chainTime>0 ? Math.min(5,s.streak+1) : 1;
   s.chainTime=CHAIN_TIME;
   s.bestStreak=Math.max(s.streak,s.bestStreak);
   let base = 150, discharge = false;
   const before=s.lit, seed=s.seed;
-  const gathering=!s.polish||before!==full;
+  const gathering=!s.polish||!lotusFed(s);
+  const relayEnabled=!s.flowerRoutes||s.route==='left';
   if (e.type==='ramp') {
     if(s.polish)clearPowers(s);
     base=350; s.charged=gathering; s.rampCount++;
   } else if (e.type==='bumper') {
     base=100;
     s.lit|=(1<<e.i);
-    if ((s.charged||seed) && gathering && (!s.shifting || s.lit!==before)) {
+    if (relayEnabled && (s.charged||seed) && gathering && (!s.shifting || s.lit!==before)) {
       // Pollen transfers on a fresh bud, never a bare calyx. Reward the
       // nearest remaining live bud, not the next index on a shuffled rack.
       if(s.shifting && posts){
@@ -183,7 +208,7 @@ export function applyHit(s, e, posts) {
       }
       discharge=true;
     }
-  } else if (e.type==='coil' && s.charged && gathering) {
+  } else if (e.type==='coil' && s.charged && gathering && relayEnabled) {
     s.lit = full;
     discharge=true;
   } else if (s.polish && e.type==='coil' && s.canPrime) {
@@ -206,7 +231,7 @@ export function applyHit(s, e, posts) {
       ...(s.shifting?{contact,bonus}:{})});
   }
   s.score+=base*s.streak;
-  if (s.polish && before!==full && s.lit===full) {
+  if (s.polish && !fedBefore && lotusFed(s)) {
     clearPowers(s);
     s.opening=HEART.opening;
     out.push({type:'open',x:HEART.x,y:HEART.y});

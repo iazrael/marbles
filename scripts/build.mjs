@@ -10,6 +10,7 @@ const sha = process.env.GITHUB_SHA ?? execFileSync('git', ['rev-parse', 'HEAD'],
 }).trim();
 if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Expected a full build commit SHA');
 
+const flowerRoutes=process.env.FLOWER_ROUTES==='1';
 const version = (await readFile(new URL('VERSION', root), 'utf8')).trim();
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected a numeric release version');
 
@@ -48,8 +49,10 @@ const picture=`<picture hidden>
 </picture>`;
 await writeFile(new URL('index.html', out),
   shell(shifting, './'+runtime, version, './src/boot.js')
+    .replace('<title>野生球台 · 雨林石潭</title>',flowerRoutes?'<title>野生球台 · 花路分岔</title>':'<title>野生球台 · 雨林石潭</title>')
     .replace(/<link rel="preload" [^>]+conservatory\.webp" as="image">/, hints)
-    .replace('<body data-shifting-pillars>', '<body data-shifting-pillars>\n'+picture));
+    .replace('雨林弹珠台，左侧树根坡道，击破所有花苞后可击中白荷',flowerRoutes?'雨林弹珠台，击左花打开回球树洞，击右花打开白荷近道':'雨林弹珠台，左侧树根坡道，击破所有花苞后可击中白荷')
+    .replace('<body data-shifting-pillars>', '<body data-shifting-pillars'+(flowerRoutes?' data-flower-routes':'')+'>\n'+picture));
 await writeFile(new URL('three-ball/index.html', out),
   shell(html, '../'+runtime, '1.3.0', './src/boot.js'));
 await writeFile(new URL('double-ball/index.html', out),
