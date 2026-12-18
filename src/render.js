@@ -651,7 +651,7 @@ export async function createRenderer(canvas,{polish=false,overlay=null,shifting=
       const left=i===0;
       const inlay=left?(f.magnetReady||f.receiving==='magnet'?(f.pillars?'cup':'magnet'):null):
         (f.receiving==='vine'?'vine':null);
-      bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,left&&f.drill?.tapCue,inlay,shifting);
+      bat(c,FLIPPERS[i],f.angles[i],Y(FLIPPERS[i].y),left?f.left:f.right,f.hint,(left&&f.drill?.tapCue)||f.relayCue===(left?'left':'right'),inlay,shifting);
     }
     effects(f);
     kinetics.draw(f.time,f.reducedMotion,f.pillars?.posts??BUMPERS);

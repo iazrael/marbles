@@ -171,3 +171,10 @@ body[data-shifting-pillars]:not([data-classic-table]){
 [data-botanical-props] #content button{border-radius:16px 9px 18px 10px}
 [data-botanical-props] .result{border-color:#738c5766}
 [data-botanical-props] #buildMode[data-preview]{color:#c0dba1}
+/* Experiment F: illuminate the physical flipper under the falling ball. */
+#stage[data-cue=left] .lower-left .wing,
+#stage[data-cue=right] .lower-right .wing{
+ filter:brightness(1.45) saturate(1.4) drop-shadow(0 0 6px #f5e9aa);
+}
+#stage[data-relay=ramp] #chain{color:#d3f5bc}
+#stage[data-relay=won] #launch{border-color:#f8dd9e}

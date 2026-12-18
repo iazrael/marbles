@@ -38,12 +38,14 @@ const launchPath = track([
   [LAUNCH.x,LAUNCH.y],[1027,753],[1007,600],[973,454],[949,354],
   [916,285],[884,253],[851,239],[813,239],
 ]);
-const rampPath = track([
+const rampNodes = [
   [RAMP.x,RAMP.y],[166,651],[116,598],[96,525],[109,459],
   [152,401],[236,356],[285,314],[298,273],[295,224],
   [326,194],[415,164],[540,151],[632,153],[687,170],
   [712,193],[733,250],
-]);
+];
+const rampPath=track(rampNodes);
+const relayPath=track([...rampNodes,[838,280],[899,415],[908,627],[850,836],[752,955]]);
 
 // The field may only save a near miss at the *last* substep before
 // leaving the glass mouth. It never replaces or accelerates a normal entry.
@@ -54,7 +56,7 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false,paired=false,shifting=false,gardenRacks=false,layoutSeed,onImpact}={}) {
+export function createPhysics({observe=false,polish=false,paired=false,shifting=false,gardenRacks=false,layoutSeed,onImpact,relay=false}={}) {
   const tracking=observe||polish;
   // Optional diagnostics tap, below sound cooldowns. A single 120 Hz tick
   // can contain several different contacts; the frame-end velocity is not
@@ -63,6 +65,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   function impact(type,i,vx,vy,normalSpeed){
     onImpact?.(substep,type,i,ball,vx,vy,normalSpeed);
   }
+  let nextShot=0, relayAim=false;
   let direct,aperture,lipReady,heartArmed,feedArmed;
   const ball = {};
   const angles = [0,0], omega = [0,0];
@@ -81,7 +84,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   function park() {
     Object.assign(ball,{x:LAUNCH.x,y:LAUNCH.y,vx:0,vy:0,mode:'ready',progress:0});
     for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
-    flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
+    nextShot=0;flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
     direct=-1;aperture=lipReady=heartArmed=feedArmed=false;
     cancelHold();
     time=magnetUntil=0; vineUsed=false; assistedAt=-10;
@@ -152,7 +155,9 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       if (launching) {
         ball.vx=-540-985*release; ball.vy=352-540*release;
       } else {
-        ball.vx=125+110*release; ball.vy=640+205*release;
+        if(relay){nextShot=2;ball.vx=-28;ball.vy=310;}else{
+          ball.vx=125+110*release; ball.vy=640+205*release;
+        }
       }
       resetDwell();
     }
@@ -240,7 +245,17 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         lipReady=hasMagnet;
         direct=aperture && armed[i] && ball.vy<0 ? i : -1;
         // Score eligibility follows actual contact, not the earlier button edge.
-        if(aperture)heartArmed=true;
+        if(aperture)heartArmed=!relay || (relayAim&&nextShot===2 && i===1);
+      }
+      // Beginner shot shaping on genuine moving-rubber contact only. The
+      // ball then flies under gravity and must intersect the real sensor.
+      if(relay&&relayAim&&(nextShot===0&&i===0||nextShot===2&&i===1)){
+        const t=.27;
+        const target=i===0?RAMP:HEART;
+        const guidedX=(target.x-ball.x)/t, guidedY=(target.y-ball.y)/t-GRAVITY*t/2-22;
+        ball.vx=guidedX+clamp((ball.vx-guidedX)*.12,-80,80);
+        ball.vy=guidedY+clamp((ball.vy-guidedY)*.12,-80,80);
+        if(i===0)nextShot=1;
       }
       struck[i]=true;
       flips.push({type:'active_flip',slot:events.length,i,position:s/f.len,x:ball.x,y:ball.y});
@@ -338,12 +353,12 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     const entry=rx>-28 && ry>-24 && rx*rx+ry*ry<(RAMP.r+R)**2 &&
         into>300 && ball.vx<110 && ball.vy<155;
     const pull=!entry && lipReady && hasMagnet && magneticLip(rx,ry,ball.vx,ball.vy,dt);
-    if (entry||pull) {
+    if ((entry||pull)&&(!relay||nextShot===1)) {
       if(onImpact)impact('ramp',null,ball.vx,ball.vy);
       if(pull)emit('pull');
       direct=-1;lipReady=false;
       const power=unit(into/MAX_SPEED);
-      emit('ramp'); startPath('ramp',rampPath,1140+320*power,power); return;
+      emit('ramp'); startPath('ramp',relay?relayPath:rampPath,relay?1750:1140+320*power,power); return;
     }
 
     // Two constraint sweeps avoid edge jitter at seams, notably when a
@@ -351,8 +366,8 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     for (let pass=0; pass<2; pass++) {
       collideRails();
       if(pillars){
-        for(const post of pillars.state.posts)collidePost(post,'bumper',post.i);
-      }else if (ball.y<430) for (let i=0; i<3; i++) collidePost(BUMPERS[i],'bumper',i);
+        if(!relay)for(const post of pillars.state.posts)collidePost(post,'bumper',post.i);
+      }else if (!relay&&ball.y<430) for (let i=0; i<3; i++) collidePost(BUMPERS[i],'bumper',i);
       if (hasCoil) collidePost(coil,'coil');
       if (ball.y>880) { collideFlipper(0); collideFlipper(1); }
     }
@@ -437,6 +452,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     events=[];
     if (!(seconds>0) || !Number.isFinite(seconds) || ball.mode==='drained') return events;
     pillars?.advance(Math.min(seconds,1/15),ball);
+    relayAim=!!input.relayAim;
     openBuds=input.lit??0;
     aperture=polish&&input.heart===true;
     if(!aperture){direct=-1;heartArmed=false;}
@@ -476,5 +492,5 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   // Read the same lockout used for capture, including the rescue-vine extension.
   const flowerRest=()=>Math.max(0,magnetUntil-time);
   const openingLeaf=()=>feedArmed&&ball.mode==='free'&&ball.y>1010&&ball.vy>0&&Math.abs(ball.x-DRAIN.x)<175;
-  return { state, pillars, flowerRest, openingLeaf, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
+  return { state, pillars, flowerRest, openingLeaf, park, launch, step, flips, cancelHold, ...(paired||relay?{releaseAt}:{}) };
 }

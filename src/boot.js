@@ -8,7 +8,7 @@ if(new URLSearchParams(location.search).get('classic')==='1'){
     document.querySelector('#boot h1').textContent='雨后温室';
   }
 }
-import('./main.js').catch(() => {
+import('./relay-play.js').catch(() => {
   const intro = document.querySelector('#boot .intro');
   intro.innerHTML = '<h1>球台未能载入</h1><button class="metal">重新载入</button>';
   intro.querySelector('button').onclick = () => location.reload();
