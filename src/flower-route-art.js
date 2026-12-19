@@ -1,3 +1,4 @@
+import {feedTrack} from './match-h.js';
 import { RAMP } from './contract.js';
 import { CREEK_MOUTH, CREEK_TO_LOTUS, ROOT_RETURN, flowerSide } from './flower-route.js';
 
@@ -74,10 +75,13 @@ export function drawFlowerRoute(c,Y,f,age,grain){
   const progress=1-(1-t)**3;
   if(!f.flowerRoutes)return;
   c.save();
-  if(f.route==='left')channel(c,Y,ROOT_RETURN.nodes,palette.left,f,progress,grain?.[0]);
+  if(f.matchH&&f.ball.mode==='launch'){// The ball stays inside a visible root while being dealt to the left bat.
+    channel(c,Y,feedTrack.nodes,palette.left,f,1,grain?.[0]);
+  }
+  if(f.route==='left'&&(!f.matchH||f.ball.mode==='branch'))channel(c,Y,(f.rootTrack??ROOT_RETURN).nodes,palette.left,f,progress,grain?.[0]);
   if(f.route==='right')channel(c,Y,CREEK_TO_LOTUS.nodes,palette.right,f,progress,grain?.[1]);
   // Keep the pre-existing upper ramp readable when it isn't redirected.
-  if(f.route==='left')leafyMouth(c,Y,RAMP,palette.left,progress,f);
+  if((!f.matchH&&f.route==='left')||(f.matchH&&!f.rootUsed))leafyMouth(c,Y,RAMP,palette.left,progress,f);
   if(f.route!=='left')leafyMouth(c,Y,CREEK_MOUTH,palette.right,f.route==='right'?progress:0,f);
   if(!f.route&&!f.pillars?.motion){
     const posts=f.pillars?.posts;

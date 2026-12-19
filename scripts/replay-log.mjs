@@ -18,7 +18,7 @@ export function simulate(log){
   if(!practice&&(!Number.isInteger(layoutSeed)||layoutSeed<0||layoutSeed>0xffffffff))
     throw Error('Missing rack seed');
   const trace=createTrace({practice});
-  const options={polish:true,shifting:true,flowerRoutes:log.flowerRoutes===true,gardenRacks:log.gardenRacks===true,layoutSeed,onImpact:trace.impact};
+  const options={matchH:log.matchH===true,polish:true,shifting:true,flowerRoutes:log.flowerRoutes===true,gardenRacks:log.gardenRacks===true,layoutSeed,onImpact:trace.impact};
   const run=newRun(options), p=practice?null:createPhysics(options);
   const drill=practice?createLastShot({retry,reduced,onImpact:trace.impact}):null;
   let mask=0,power=0,next=0;
@@ -48,7 +48,7 @@ export function simulate(log){
     if(t===ticks)break;
     const input={left:!!(mask&1),right:!!(mask&2),power,lit:run.lit,
       modules:run.modules,shield:run.shield&&!run.saver,
-      heart:canHitHeart(run),route:run.route,returnRail:!run.flowerRoutes&&run.blooms===0};
+      heart:run.matchH?!!run.route:canHitHeart(run),route:run.route,returnRail:!run.flowerRoutes&&run.blooms===0};
     trace.begin(input,drill?.state??p.state);
     if(drill){
       if(drill.phase!=='playing')invalid();
@@ -62,12 +62,13 @@ export function simulate(log){
     for(const e of scoringOrder(run,contacts,p.flips)){
       const extras=applyHit(run,e,p.state.pillars.posts);
       trace.event(e,run,extras);
-      for(const extra of extras)p.pillars.onEvent(extra);
+      for(const extra of extras){if(run.matchH&&extra.type==='root_return')p.rootFromHit();p.pillars.onEvent(extra);}
+      if(run.matchH&&run.phase==='over')break;
       if(e.type==='drain'&&run.phase==='ready')p.park();
     }
   }
   if(next!==commands.length)throw Error('Unconsumed or out-of-order commands');
-  const result=trace.snapshot(drill?.result?.reason??run.phase);
+  const result=trace.snapshot(drill?.result?.reason??(run.matchH&&run.blooms===3?'won':run.phase));
   if(!result)throw Error('Missing launch');
   return JSON.parse(JSON.stringify(result));
 }

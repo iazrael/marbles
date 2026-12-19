@@ -3,6 +3,7 @@
 // This module deliberately owns neither score, inventory nor wall-clock time.
 import { STEP, R, BUMPERS, FLIPPERS, SOCKETS, LAUNCH, DRAIN, RAMP, HEART } from './contract.js';
 import { track, returnPath, gatherTime, returnTime } from './tracks.js';
+import {matchPillars,feedTrack} from './match-h.js';
 import { createPillars } from './pillars.js';
 
 import { CREEK_TO_LOTUS, ROOT_RETURN, entersCreek } from './flower-route.js';
@@ -56,20 +57,24 @@ export function magneticLip(rx,ry,vx,vy,dt) {
     vx<-80 && vy<-30 && rx*vx+ry*vy<0 && -(vx*.73+vy*.68)>300;
 }
 
-export function createPhysics({observe=false,polish=false,paired=false,shifting=false,gardenRacks=false,layoutSeed,onImpact}={}) {
+export function createPhysics({observe=false,polish=false,paired=false,shifting=false,gardenRacks=false,layoutSeed,matchH=false,onImpact}={}) {
   const tracking=observe||polish;
   // Optional diagnostics tap, below sound cooldowns. A single 120 Hz tick
   // can contain several different contacts; the frame-end velocity is not
   // the outgoing direction of an individual strike.
+  let first=false,arrival=false,origin=-1;
   let substep=0;
   function impact(type,i,vx,vy,normalSpeed){
+    if(matchH && first && !['flipper','rail_exit','creek_exit'].includes(type)){
+      first=false;events.push({type:'first_contact',kind:type,i,x:ball.x,y:ball.y});
+    }
     onImpact?.(substep,type,i,ball,vx,vy,normalSpeed);
   }
   let direct,aperture,lipReady,heartArmed,feedArmed;
   const ball = {};
   const angles = [0,0], omega = [0,0];
   const state = {ball,angles};
-  const pillars=shifting&&polish&&!paired?createPillars(layoutSeed,gardenRacks):null;
+  const pillars=matchH?matchPillars():shifting&&polish&&!paired?createPillars(layoutSeed,gardenRacks):null;
   if(pillars)state.pillars=pillars.state;
   let heldTime;
   function cancelHold(){heldTime=0;state.magnetReady=false;}
@@ -83,7 +88,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   function park() {
     Object.assign(ball,{x:LAUNCH.x,y:LAUNCH.y,vx:0,vy:0,mode:'ready',progress:0});
     for (let i=0; i<2; i++) { angles[i]=FLIPPERS[i].rest; omega[i]=0; }
-    flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
+    first=arrival=false;flips.length=0;struck.fill(false);armed.fill(false);down.fill(false);
     direct=-1;aperture=lipReady=heartArmed=feedArmed=false;
     cancelHold();
     time=magnetUntil=0; vineUsed=false; assistedAt=-10;
@@ -110,7 +115,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     if (ball.mode!=='ready') return;
     feedArmed=feed&&!!pillars;
     const pull=0.02 + 0.98*unit(power);
-    startPath('launch',launchPath,1390+780*pull,pull);
+    startPath('launch',matchH?feedTrack:launchPath,matchH?1500:1390+780*pull,pull);
     ball.vy=-speed;
   }
 
@@ -129,7 +134,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       ball.mode='free';ball.progress=0;
       const {vx,vy}=ball;
       ball.vx=80;ball.vy=480;
-      if(onImpact)impact('rail_exit',null,vx,vy);
+      if(matchH||onImpact)impact('rail_exit',null,vx,vy);
       emit('rail_exit');resetDwell();
     }
   }
@@ -153,7 +158,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     if(branch==='right'){ball.vx=-1090;ball.vy=-615;}
     else {ball.vx=80;ball.vy=480;heartArmed=false;}
     const exit=branch==='left'?'rail_exit':'creek_exit';
-    if(onImpact)impact(exit,null,vx,vy);
+    if(matchH||onImpact)impact(exit,null,vx,vy);
     emit(exit);resetDwell();
   }
 
@@ -167,7 +172,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       // A weak shot falls onto the right bumper. A firmer pull can thread
       // the upper orbit and strike the upper leaf; no forced score events.
       if (launching) {
-        ball.vx=-540-985*release; ball.vy=352-540*release;
+        ball.vx=matchH?90:-540-985*release; ball.vy=matchH?80:352-540*release;
       } else {
         ball.vx=125+110*release; ball.vy=640+205*release;
       }
@@ -246,11 +251,18 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       : clamp(slip*0.055,-0.22*close,0.22*close);
     const {vx,vy}=ball;
     ball.vx+=nx*impulse+ny*friction; ball.vy+=ny*impulse-nx*friction;
-    if(onImpact)impact('flipper',i,vx,vy,close);
+    if(!matchH&&onImpact)impact('flipper',i,vx,vy,close);
     // The independent strike channel never changes the original sound event.
     const upward=live && omega[i]*(f.up-f.rest)>0 && ny<0;
     if(!upward||direct!==i)direct=-1;
     if(tracking&&!struck[i]&&upward&&close>160){
+      if(matchH){
+        first=true;origin=i;arrival=false;
+        // A shaped rubber surface: a heel strike travels up the near lane,
+        // a tip strike crosses the deck. Same map regardless of locked route.
+        const u=s/f.len;const angle=i===0?(-83+31*unit((u-.33)/.28)):(-97-31*unit((u-.33)/.28));
+        const a=angle*Math.PI/180;ball.vx=1850*Math.cos(a);ball.vy=1850*Math.sin(a);
+      }
       if(polish){
         // A single upswing can push the ball repeatedly. Only its first
         // genuine hit may arm this shot; later impulses cannot renew it.
@@ -262,6 +274,8 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       struck[i]=true;
       flips.push({type:'active_flip',slot:events.length,i,position:s/f.len,x:ball.x,y:ball.y});
     }
+    if(matchH&&first&&(!upward||origin!==i)){first=false;events.push({type:'first_contact',kind:'flipper',i,x:ball.x,y:ball.y});}
+    if(matchH&&onImpact)impact('flipper',i,vx,vy,close);
     if (close>160) emit('flipper',close/2200,i,0.085);
   }
 
@@ -281,7 +295,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       const kick=close*(close>85?1.68:1);
       const {vx,vy}=ball;
       ball.vx+=nx*kick; ball.vy+=ny*kick;
-      if(onImpact)impact('wall',rails.indexOf(segment),vx,vy,close);
+      if(matchH||onImpact)impact('wall',rails.indexOf(segment),vx,vy,close);
       if (close>190) emit('wall',close/1500,undefined,0.064);
     }
   }
@@ -300,7 +314,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     const rebound=active ? clamp(0.70*close+495,710,1440) : close*0.54;
     const {vx,vy}=ball;
     ball.vx+=nx*(close+rebound); ball.vy+=ny*(close+rebound);
-    if(onImpact)impact(type,i,vx,vy,close);
+    if(matchH||onImpact)impact(type,i,vx,vy,close);
     if (!active) return;
 
     const hit=emit(type,Math.max(0.42,close/1250),i,0.14);
@@ -318,7 +332,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     if(!dist||rx*rx+ry*ry<=HEART.r**2)return; // no score on exit
     const u=unit(-(rx*dx+ry*dy)/dist);
     if((rx+u*dx)**2+(ry+u*dy)**2<=HEART.r**2){
-      if(onImpact)impact('heart',null,ball.vx,ball.vy);
+      if(matchH||onImpact)impact('heart',null,ball.vx,ball.vy);
       direct=-1;heartArmed=false;emit('heart');
       if(returnRail){
         lipReady=false;returnAge=0;
@@ -343,13 +357,14 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
     const startX=ball.x,startY=ball.y;
     ball.x+=ball.vx*dt; ball.y+=ball.vy*dt;
     if(direct>=0&&ball.vy>=0)direct=-1;
+    if(matchH && !arrival && ball.y>902 && ball.vy>0){arrival=true;emit('arrival');}
     if(heartArmed){
       crossHeart(startX,startY,input.returnRail);
       if(ball.mode==='return')return;
     }
 
     if(input.route==='right'&&heartArmed&&entersCreek(startX,startY,ball)){
-      if(onImpact)impact('creek_enter',null,ball.vx,ball.vy);
+      if(matchH||onImpact)impact('creek_enter',null,ball.vx,ball.vy);
       emit('creek_enter');
       branch='right';direct=-1;lipReady=false;
       startPath('branch',CREEK_TO_LOTUS,Math.max(760,Math.min(1340,Math.hypot(ball.vx,ball.vy))));
@@ -364,14 +379,15 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         into>300 && ball.vx<110 && ball.vy<155;
     const pull=!entry && lipReady && hasMagnet && magneticLip(rx,ry,ball.vx,ball.vy,dt);
     if (entry||pull) {
-      if(input.route==='left'){
-        if(onImpact)impact('root_return',null,ball.vx,ball.vy);
+      if(matchH&&first){first=false;events.push({type:'first_contact',kind:'ramp',x:ball.x,y:ball.y});}
+      if(!matchH&&input.route==='left'){
+        if(matchH||onImpact)impact('root_return',null,ball.vx,ball.vy);
         emit('root_return');
         branch='left';direct=-1;lipReady=heartArmed=false;
         startPath('branch',ROOT_RETURN,640+240*unit(into/MAX_SPEED));
         return;
       }
-      if(onImpact)impact('ramp',null,ball.vx,ball.vy);
+      if(matchH||onImpact)impact('ramp',null,ball.vx,ball.vy);
       if(pull)emit('pull');
       direct=-1;lipReady=false;
       const power=unit(into/MAX_SPEED);
@@ -413,7 +429,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         ball.vx=-860-420*drive+120*bias;
         ball.vy=-205-385*drive-180*bias;
       }
-      if(onImpact)impact('magnet',null,vx,vy);
+      if(matchH||onImpact)impact('magnet',null,vx,vy);
     }
     // As a short ball-saving leaf lifts from the lower gutter, its first
     // contact redirects an untouched launch to the right paddle. No lock-on
@@ -424,7 +440,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       direct=-1;lipReady=heartArmed=false;
       ball.vx=(735-ball.x)*1.01;
       ball.vy=-850;
-      if(onImpact)impact('launch_feed',null,vx,vy);
+      if(matchH||onImpact)impact('launch_feed',null,vx,vy);
       emit('launch_feed');resetDwell();
     }
     if (ball.y>=vine.y && hasVine && input.shield && !vineUsed && ball.vy>0) {
@@ -438,14 +454,14 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
         ball.vx=144+(vine.x-ball.x)*1.15;ball.vy=-1020;
         magnetUntil=Math.max(magnetUntil,time+2.65);
       }else{ball.vy=-1010;ball.vx=ball.x>vine.x?-420:420;}
-      if(onImpact)impact('vine',null,vx,vy);
+      if(matchH||onImpact)impact('vine',null,vx,vy);
       emit('vine');
     }
     if (ball.y>=DRAIN.y) {
       direct=-1;lipReady=false;
       const {vx,vy}=ball;
       ball.mode='drained'; ball.vx=ball.vy=0;
-      if(onImpact)impact('drain',null,vx,vy);
+      if(matchH||onImpact)impact('drain',null,vx,vy);
       emit('drain'); return;
     }
 
@@ -459,7 +475,7 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
       direct=-1;lipReady=false;
       const {vx,vy}=ball;
       ball.vx=ball.x<520?530:-530; ball.vy=-670;
-      if(onImpact)impact('rescue',null,vx,vy);
+      if(matchH||onImpact)impact('rescue',null,vx,vy);
       assistedAt=time; resetDwell(); emit('rescue');
     }
   }
@@ -508,6 +524,10 @@ export function createPhysics({observe=false,polish=false,paired=false,shifting=
   park();
   // Read the same lockout used for capture, including the rescue-vine extension.
   const flowerRest=()=>Math.max(0,magnetUntil-time);
+  function rootFromHit(){if(!matchH||ball.mode!=='free')return;
+    const {x,y}=ball;const off=pillars.state.layout===1?34:0;
+    branch='left';first=heartArmed=false;arrival=false;
+    state.hRoot=track([[x,y],[x-47,y-19],[218,640],[158,739],[173,819],[230+off,880]]);startPath('branch',state.hRoot,790);}
   const openingLeaf=()=>feedArmed&&ball.mode==='free'&&ball.y>1010&&ball.vy>0&&Math.abs(ball.x-DRAIN.x)<175;
-  return { state, pillars, flowerRest, openingLeaf, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
+  return { state, pillars, rootFromHit, flowerRest, openingLeaf, park, launch, step, flips, cancelHold, ...(paired?{releaseAt}:{}) };
 }

@@ -9,13 +9,14 @@ import { addLogExport, createJournal, createTrace } from './game-log.js';
 import { createSound } from './audio.js';
 import { createBallPresentation } from './presentation.js';
 
+const matchH=document.body.hasAttribute('data-match-h');
 const flowerRoutes=document.body.hasAttribute('data-flower-routes')&&new URLSearchParams(location.search).get('classic')!=='1';
 const $=id=>document.getElementById(id);
 const stage=$('stage'), table=$('table'), canvas=$('field'), sheet=$('sheet'), veil=$('veil'), content=$('content');
 const launch=$('launch'), feedback=$('feedback'), pause=$('pause'), keys=new Map();
 const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const stored=(key,fallback)=>{try{return localStorage.getItem((flowerRoutes?'wild.pinball.flower-route.':'wild.pinball.')+key)??fallback;}catch{return fallback;}};
-function write(key,v){try{localStorage.setItem((flowerRoutes?'wild.pinball.flower-route.':'wild.pinball.')+key,String(v));}catch{/* Private storage disabled. */}}
+const stored=(key,fallback)=>{try{return localStorage.getItem((matchH?'wild.pinball.h.':flowerRoutes?'wild.pinball.flower-route.':'wild.pinball.')+key)??fallback;}catch{return fallback;}};
+function write(key,v){try{localStorage.setItem((matchH?'wild.pinball.h.':flowerRoutes?'wild.pinball.flower-route.':'wild.pinball.')+key,String(v));}catch{/* Private storage disabled. */}}
 const digits=n=>String(Math.trunc(n)).padStart(6,'0').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const put=(id,value)=>{ const e=$(id); if (e.textContent!==value) e.textContent=value; };
 const params=new URLSearchParams(location.search);
@@ -39,9 +40,9 @@ buildMode.textContent=(shifting?'白荷':polish?'机心':'经典')+(aim?(observe
 buildMode.title=(shifting?'雨林白荷':polish?'温室机心':'经典')+' · 教学'+(aim?'开':'关')+(shifting?' · 对局记录仅存本机':' · 记录'+(observe?'开':'关'));
 buildMode.toggleAttribute('data-preview',aim||observe||leafPreview);
 if(leafPreview)buildMode.textContent='双叶试';
-if(flowerRoutes)buildMode.textContent='花路试';
+if(matchH)buildMode.textContent='花路三球 H';else if(flowerRoutes)buildMode.textContent='花路试';
 
-const journal=shifting?createJournal(undefined,flowerRoutes?'wild.pinball.flower-route.log.v1.':undefined):null;
+const journal=shifting?createJournal(undefined,matchH?'wild.pinball.h.log.v1.':flowerRoutes?'wild.pinball.flower-route.log.v1.':undefined):null;
 const presentation=shifting?createBallPresentation():null;
 let trace,regularTrace;
 function newTrace(options){
@@ -49,7 +50,7 @@ function newTrace(options){
   return shifting?createTrace({
     id:Date.now()+(options.practice?'-p':'-g'),
     build:version.dataset.build??'local',version:version.textContent,
-    oneHand,aim,observe,...(flowerRoutes?{flowerRoutes:true}:{}),...options,
+    oneHand,aim,observe,...(matchH?{matchH:true}:{}),...(flowerRoutes?{flowerRoutes:true}:{}),...options,
   }):null;
 }
 function checkpoint(){
@@ -62,13 +63,13 @@ function checkpoint(){
 function newPhysics(){
   const layoutSeed=shifting?Math.floor(Math.random()*4294967296):undefined;
   trace=regularTrace=newTrace({layoutSeed,practice:false,openingFeed:true,gardenRacks:true});
-  return createPhysics({observe,polish,shifting,gardenRacks:shifting,layoutSeed,onImpact:trace?.impact});
+  return createPhysics({matchH,observe,polish,shifting,gardenRacks:shifting,layoutSeed,onImpact:trace?.impact});
 }
 let p=newPhysics();
 const newGuide=()=>aim?(polish?createTutor():createGuide()):null;
 const newMeter=()=>observe?createObserver(aim?'B':'A'):null;
 let meter=newMeter(), guide=newGuide(), hint=null;
-let run=newRun({polish,shifting,flowerRoutes}), previousPhase='ready', renderer, running=false;
+let run=newRun({matchH,polish,shifting,flowerRoutes}), previousPhase='ready', renderer, running=false;
 let time=0, prev=0, residual=0, power=0, charge=null, chargeStart=0;
 let feedbackUntil=0, feedbackPriority=0, events=[], activeTime=0, goalUntil=0;
 let didUseBoard=false, hudBalls=-1, banked=0, isNew=false;
@@ -261,7 +262,7 @@ function pauseGame(){
   const current=drill??run;
   trace?.action('pause');journal?.save(trace,'paused');
   previousPhase=current.phase; current.phase='paused'; audio.pause(true);
-  const lesson=flowerRoutes?'先用挡板击花。左花改道稳回左板，集齐花苞开荷；右花让白荷先开，也打开右下近道。':shifting?'击破花苞，等白荷盛开，再挥拍打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
+  const lesson=matchH?'同一来球，靠板根早拍打左花，靠板尖晚拍打右花。左花本阵首次送回左板；右花开浅溪不托球。再挥一杆打中白荷，三阵盛放即通关。':flowerRoutes?'先用挡板击花。左花改道稳回左板，集齐花苞开荷；右花让白荷先开，也打开右下近道。':shifting?'击破花苞，等白荷盛开，再挥拍打中白荷。':polish?'点亮三灯，再用挡板把球打进金色机心。':'打亮三盏花灯，让温室盛放。';
   openSheet(drill?'练习暂停':'已暂停',
     '<button id="continue" class="metal">继续'+(drill?'练习':'游戏')+'</button>'+
     '<div class="toggleLine"><button id="sound" class="dim"></button><button id="hand" class="dim"></button></div>'+
@@ -298,7 +299,7 @@ function reset(){
   if(phase()==='paused')journal?.save(trace,'restarted');
   drill=null;
   meter=newMeter();guide=newGuide();hint=null;
-  run=newRun({polish,shifting,flowerRoutes});p=newPhysics();activeTime=0;time=0;banked=0;
+  run=newRun({matchH,polish,shifting,flowerRoutes});p=newPhysics();activeTime=0;time=0;banked=0;
   didUseBoard=false;isNew=false;goalUntil=0;hudBalls=-1;
   events=[];closeSheet();audio.pause(false);post({type:'reset',x:543,y:724});
 }
@@ -366,6 +367,12 @@ function finish(){
   summary();
 }
 function summary(){
+  if(matchH){
+    const won=run.blooms===3;const best=Number(stored('fewest',0));
+    if(won&&(!best||run.number<best))write('fewest',run.number);
+    const few=Number(stored('fewest',0));
+    openSheet(won?'三阵盛放':'雨歇了','<div class="result"><b>'+run.blooms+' / 3 阵</b><p>用球 '+run.number+' · '+(['两路未成','左路打成','右路打成','两路打成'][run.routesWon])+'</p><p>浅溪精准 '+run.precise+' 次 · 最少用球 '+(few||'暂无')+'</p></div><button class="metal" id="again">再来一局</button>', '花路三球正局');addLogExport(content,journal);$('again').onclick=reset;return;
+  }
   const available=!flowerRoutes&&canPractice(run);
   const stats=shifting?(run.blooms?'命中白荷 '+run.blooms+' 次':lotusFed(run)?'白荷已开':'击破 '+run.bestLit+' / 3 朵')
     :run.blooms?'盛放 '+run.blooms+' 次':polish&&lotusFed(run)?'已打开机心':'最多点亮 '+run.bestLit+' / 3 盏';
@@ -445,7 +452,7 @@ function hud(){
   if(banked!==run.score||!run.score){banked=run.score;put('score',digits(banked));}
   const count=leafCount(lit), total=lampCount(run);
   const heart=polish&&lotusFed(run);
-  const goal=flowerRoutes?(!run.route?'先击左花或右花':run.route==='right'?(run.opening?'白荷初绽':'近道已开'):'树洞回球 · 花苞 '+count+' / '+total)
+  const goal=matchH?('阵 '+(Math.min(3,blooms+1))+' / 3 · '+(!run.route?'左花 / 右花':run.route==='right'?'浅溪已开':'白荷已开')):flowerRoutes?(!run.route?'先击左花或右花':run.route==='right'?(run.opening?'白荷初绽':'近道已开'):'树洞回球 · 花苞 '+count+' / '+total)
          :heart?(run.opening?(shifting?'白荷初绽':'机心开启中'):'')
          :charged?(shifting?'花粉已满':run.modules.includes('coil')?'已充电 · 撞右上引雷柱':'已充电 · 撞灯多亮一盏')
          :shifting&&p.state.pillars.motion?'命中白荷'
@@ -474,7 +481,7 @@ function hud(){
 }
 function step(){
   const input={left:held.left||impulse.left>0,right:held.right||impulse.right>0,
-    power,lit:run.lit,modules:run.modules,shield:run.shield&&!run.saver,heart:canHitHeart(run),
+    power,lit:run.lit,modules:run.modules,shield:run.shield&&!run.saver,heart:matchH?!!run.route:canHitHeart(run),
     ...(flowerRoutes?{route:run.route}:{}),returnRail:!flowerRoutes&&polish&&run.blooms===0};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
@@ -507,12 +514,13 @@ function step(){
     trace?.event(e,run,extras);
     // Undecided launch bounces are still audible, but shouldn't look like
     // broken buds, and gate contacts reuse the existing ramp sound.
-    if(e.type!=='active_flip'){
+    if(!['arrival','first_contact','active_flip'].includes(e.type)){
       const type=flowerRoutes&&e.type==='bumper'&&run.lit===litBefore&&!(litBefore&(1<<e.i))
         ?'wall':e.type==='root_return'||e.type==='creek_enter'?'ramp':e.type;
       post({...e,type,points:run.score-gain});
     }
     for(const additional of extras){
+      if(matchH&&additional.type==='root_return')p.rootFromHit();
       p.pillars?.onEvent(additional);
       meter?.bonus(additional);post(additional);
     }
@@ -528,10 +536,11 @@ function step(){
     else if(!flowerRoutes&&e.type==='ramp'&&(!polish||run.lit!==lampMask(run)))show(shifting?'树根坡道 · 花粉已满':'琥珀坡道 · 充电',1.08,2,'spark');
     else if(e.type==='vine')show(polish?'藤蔓救球 · 右板接住':'藤蔓救球',1.32,2);
     else if(e.type==='magnet'&&!e.cradle&&!shifting)show('磁花回弹',.72,1);
+    if(matchH&&run.phase==='over'&&e.type==='heart'){journal?.save(trace,'won');finish();return;}
     if(e.type==='drain'){
       if(guide)hint=guide.clear();
       if(run.phase==='ready'){
-        clearInput();p.park();show('开球保护 · 原球重发',1.4,4);
+        clearInput();p.park();show(run.saved?'开球保护 · 原球重发':'准备下一球',1.4,4);
       } else if(run.phase==='choice') offer();
       else if(run.phase==='over')finish();
       journal?.save(trace,run.phase);
@@ -552,7 +561,7 @@ function draw(dt){
     twoLeaf:drill?null:twoLeaf?.view(time,lit===lampMask(run)),
     openingLeaf:shifting&&!drill&&p.openingLeaf(),
     magnetReady:!drill&&p.state.magnetReady&&ball.mode==='free',
-    ...(flowerRoutes?{flowerRoutes:true,route:run.route}:{}),
+    ...(flowerRoutes?{flowerRoutes:true,route:run.route,...(matchH?{matchH:true,rootUsed:run.rootUsed,rootTrack:p.state.hRoot}: {})}:{}),
     polish,lampCount:drill?3:lampCount(run),heartOpen:polish&&(drill?lit===lampMask(run):lotusFed(run))?1-run.opening/HEART.opening:0,
     lit:!polish&&run.bloomTime>0?7:lit,blooms:run.blooms,reducedMotion:lowMotion.matches,
     ...(shifting&&drill?practiceGardenFrame(drill):{}),

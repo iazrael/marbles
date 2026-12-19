@@ -1,5 +1,6 @@
 import { DRAIN, HEART, LAUNCH, SOCKETS } from './contract.js';
 
+import {matchDefaults,matchHit} from './match-h.js';
 export const PARTS = Object.freeze({
   coil: { name: '引雷柱', place: '右上', effect: '带电撞柱，一次点亮三灯', hint: '左坡充电，再撞右上引雷柱' },
   magnet: { name: '磁花', place: '右下', effect: '吸住来球，弹向左侧坡道', hint: '撞右下磁花，借力上左坡' },
@@ -20,17 +21,18 @@ export const POLISHED_PARTS = {
 // Completed hearts, not openings, set the target count for the entire run.
 // Classic, the archived editions and the standalone drill keep three lamps.
 export function lampCount(s) {
-  return s.shifting ? Math.min(5,3+Math.floor(s.blooms/2)) : 3;
+  return s.matchH?3:s.shifting ? Math.min(5,3+Math.floor(s.blooms/2)) : 3;
 }
 export function lampMask(s) { return (1<<lampCount(s))-1; }
 
-export function lotusFed(s) { return s.route==='right' || s.lit===lampMask(s); }
+export function lotusFed(s) { return (s.matchH&&!!s.route)||s.route==='right' || s.lit===lampMask(s); }
 export function canHitHeart(s) {
   return s.polish===true && s.phase==='playing' && lotusFed(s) && s.opening===0;
 }
 
-export function newRun({polish=false,shifting=false,flowerRoutes=false}={}) {
+export function newRun({polish=false,shifting=false,flowerRoutes=false,matchH=false}={}) {
   return {
+    ...(matchH?matchDefaults():{}),
     ...(polish&&shifting?{shifting:true}:{}),
     ...(flowerRoutes&&polish&&shifting?{flowerRoutes:true,route:null,routeArmed:false}:{}),
     ...(polish?{polish:true,opening:0,seed:null,canPrime:false,receiving:null}:{}),
@@ -117,6 +119,7 @@ function drain(s, out) {
 // Mutate a single authoritative run in event order. Return the *extra* presentation
 // events only; the consumer also forwards the physical contact to sound/rendering.
 export function applyHit(s, e, posts) {
+  if(s.matchH)return matchHit(s,e);
   const out=[];
   if (s.phase !== 'playing') return out;
   if (e.type==='launch_feed') {

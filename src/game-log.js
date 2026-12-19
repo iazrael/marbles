@@ -69,7 +69,7 @@ export function createTrace(meta){
     // Side effects belong to the exact source contact. A charged remote
     // blossom is an extra, not another collision at the end of the frame.
     events.push({t,ball,launch,type:e.type,i:e.i,x:round(e.x),y:round(e.y),
-      cradle:e.cradle,spent:e.spent,position:e.position,layout,score,
+      cradle:e.cradle,spent:e.spent,...(run?.matchH?{kind:e.kind,route:run.route,attempt:run.attack,rootUsed:run.rootUsed,precision:run.precise}:{}),position:e.position,layout,score,
       lit:run?.lit,blooms:run?.blooms,charged:run?.charged,seed:run?.seed,extras});
   }
   function frame(gap,solver,draw,steps,phase){
