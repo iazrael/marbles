@@ -79,6 +79,7 @@ header{position:absolute;inset:0 0 auto;z-index:2;padding:calc(var(--safeTop) + 
 #launch{pointer-events:auto;min-height:44px;width:92%;position:relative;overflow:hidden;color:#fff1c4;border:1px solid #d3ac74;font:700 clamp(16px,calc(var(--w)*.046),21px)/1.25 var(--serif);letter-spacing:.16em;text-indent:.16em;padding:.34em 0 .55em;border-radius:7px;background:linear-gradient(177deg,#4d563d 0%,#213a30 44%,#0d231c 55%,#193628 93%,#0e241c);box-shadow:0 0 0 2px #292212,0 0 0 3px #947344,inset 0 1px 1px #ead4a478,inset 0 -2px 3px #020605aa,0 3px 10px 2px #000b;text-shadow:0 2px 3px #081812;touch-action:none}
 #launch:before,#launch:after{content:'';position:absolute;top:41%;width:6px;height:6px;transform:rotate(45deg);background:var(--metal);box-shadow:0 0 6px #ffbc44}
 #launch:before{left:8%}#launch:after{right:8%}
+body[data-match-h] #launch .meter,body[data-match-h] #releaseHint{display:none}
 #launch .meter{position:absolute;width:78%;height:3px;left:11%;bottom:5px;overflow:hidden;background:#0e1b13;border-radius:2px;box-shadow:0 1px 0 #d1b57540}
 #launch .meter i{display:block;background:linear-gradient(90deg,#ff991e,#ffd77c,#fff7da);width:100%;height:100%;transform:scaleX(var(--power,0));transform-origin:left center}
 .charging #launch{box-shadow:0 0 0 2px #292212,0 0 0 3px #cf9343,0 0 14px #eca33077,inset 0 0 11px #ffe69e45;transform:translateY(2px)}

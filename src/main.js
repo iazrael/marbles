@@ -127,8 +127,8 @@ function syncKeys(){
 function setCharge(on){
   stage.classList.toggle('charging',on);
   if(!on){power=0;charge=null;launch.style.removeProperty('--power');}
-  put('launchText',on?'松开发射':'按住蓄力');
-  put('releaseHint',on?'蓄力中':'松开发射');
+  put('launchText',matchH?(on?'松开发球':'发球'):(on?'松开发射':'按住蓄力'));
+  put('releaseHint',matchH?'':(on?'蓄力中':'松开发射'));
 }
 function clearInput(){
   p.cancelHold();keys.clear();syncKeys();impulse.left=impulse.right=0;setCharge(false);
@@ -481,7 +481,7 @@ function hud(){
 }
 function step(){
   const input={left:held.left||impulse.left>0,right:held.right||impulse.right>0,
-    power,lit:run.lit,modules:run.modules,shield:run.shield&&!run.saver,heart:matchH?!!run.route:canHitHeart(run),
+    power,lit:run.lit,modules:run.modules,shield:run.shield&&!run.saver,heart:matchH?!!run.route&&run.arrived:canHitHeart(run),
     ...(flowerRoutes?{route:run.route}:{}),returnRail:!flowerRoutes&&polish&&run.blooms===0};
   if(impulse.left)impulse.left--;
   if(impulse.right)impulse.right--;
@@ -578,7 +578,7 @@ function loop(stamp){
       const start=measure?performance.now():0;
       let steps=0;
       time+=dt;
-      if(charge!==null){
+      if(charge!==null&&!matchH){
         power=getPower();
         launch.style.setProperty('--power',power.toFixed(3));
         put('releaseHint',power>=1?'蓄力已满':'蓄力中');

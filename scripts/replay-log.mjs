@@ -48,7 +48,7 @@ export function simulate(log){
     if(t===ticks)break;
     const input={left:!!(mask&1),right:!!(mask&2),power,lit:run.lit,
       modules:run.modules,shield:run.shield&&!run.saver,
-      heart:run.matchH?!!run.route:canHitHeart(run),route:run.route,returnRail:!run.flowerRoutes&&run.blooms===0};
+      heart:run.matchH?!!run.route&&run.arrived:canHitHeart(run),route:run.route,returnRail:!run.flowerRoutes&&run.blooms===0};
     trace.begin(input,drill?.state??p.state);
     if(drill){
       if(drill.phase!=='playing')invalid();

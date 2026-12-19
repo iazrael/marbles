@@ -70,6 +70,26 @@ function leafyMouth(c,Y,gate,tint,open,f){
   }
   c.restore();
 }
+// Short silhouettes stay outside the collision silhouette; wood hooks toward the
+// return bat, water opens toward the creek. A spent root retains just its dry scar.
+function matchBudMarks(c,Y,f){
+  if(!f.matchH||f.pillars?.motion)return;
+  for(const p of f.pillars?.posts??[]){
+    if(p.i===1)continue;
+    c.save();c.translate(p.x,Y(p.y));c.lineCap='round';c.lineJoin='round';
+    if(p.i===0){
+      c.beginPath();c.moveTo(-25,32);c.bezierCurveTo(-40,44,-49,49,-57,49);
+      if(!f.rootUsed)c.bezierCurveTo(-70,58,-65,68,-79,71);
+      c.strokeStyle='#423221';c.lineWidth=10;c.stroke();c.strokeStyle=f.rootUsed?'#93816b':'#c09b67';c.lineWidth=4;c.stroke();
+      if(!f.rootUsed){for(const [x,y] of [[-56,49],[-65,57]]){c.beginPath();c.moveTo(x,y+2);c.quadraticCurveTo(x-17,y+3,x-19,y-8);c.quadraticCurveTo(x-5,y-9,x,y+2);c.fillStyle='#b2c57d';c.fill();}}
+    }else{
+      const pulse=f.reducedMotion?0:(1+Math.sin(f.time*3))*.5;
+      for(let j=0;j<2;j++){const d=j*10;c.beginPath();c.moveTo(32+d,30+d);c.quadraticCurveTo(53+d,30+d,58+d,13+d);
+        c.strokeStyle=j?'#8bb9ac':'#c8e7d3';c.lineWidth=4-j;c.globalAlpha=.67+.21*pulse;c.stroke();}
+    }
+    c.restore();
+  }
+}
 export function drawFlowerRoute(c,Y,f,age,grain){
   const t=f.reducedMotion?1:Math.min(1,Math.max(.001,age/.28));
   const progress=1-(1-t)**3;
@@ -81,9 +101,10 @@ export function drawFlowerRoute(c,Y,f,age,grain){
   if(f.route==='left'&&(!f.matchH||f.ball.mode==='branch'))channel(c,Y,(f.rootTrack??ROOT_RETURN).nodes,palette.left,f,progress,grain?.[0]);
   if(f.route==='right')channel(c,Y,CREEK_TO_LOTUS.nodes,palette.right,f,progress,grain?.[1]);
   // Keep the pre-existing upper ramp readable when it isn't redirected.
-  if((!f.matchH&&f.route==='left')||(f.matchH&&!f.rootUsed))leafyMouth(c,Y,RAMP,palette.left,progress,f);
+  if(!f.matchH&&f.route==='left')leafyMouth(c,Y,RAMP,palette.left,progress,f);
   if(f.route!=='left')leafyMouth(c,Y,CREEK_MOUTH,palette.right,f.route==='right'?progress:0,f);
-  if(!f.route&&!f.pillars?.motion){
+  matchBudMarks(c,Y,f);
+  if(!f.matchH&&!f.route&&!f.pillars?.motion){
     const posts=f.pillars?.posts;
     for(const p of posts??[]){
       const side=flowerSide(posts,p.i);

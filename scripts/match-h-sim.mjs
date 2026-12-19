@@ -8,7 +8,7 @@ export function simulate(taps,cap=2000,{stop=false,power=.5}={}){
  for(let t=0;t<cap;t++){
  if(s.phase==='over')break;
  if(s.phase==='ready'){if(waiting++<12)continue;waiting=0;fire(s);p.launch(power,{feed:s.saver});}
- const inputs={left:false,right:false,heart:!!s.route,route:s.route,lit:s.lit};
+ const inputs={left:false,right:false,heart:!!s.route&&s.arrived,route:s.route,lit:s.lit};
  for(const [start,side,len=10] of taps)if(t>=start&&t<start+len)inputs[side]=true;
  const b=p.state.ball;
  if(b.mode==='free'&&b.y>895&&[0,1].some(i=>Math.hypot(b.x-(i?834:211),b.y-1069)<274)&&!inputs.left&&!inputs.right){if(!old)opps.push([t,b.x<530?'left':'right']);old=true;}else old=false;
